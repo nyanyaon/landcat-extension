@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/* Shadow-DOM copy of src/ui/theme.css tokens (the panel cannot inherit page or extension CSS). */
+@theme {
+  --color-bg: #0a0c10;
+  --color-surface: #11151c;
+  --color-surface-2: #161b24;
+  --color-border: #232a36;
+  --color-border-strong: #313a4a;
+  --color-muted: #9aa3b2;
+  --color-fg: #e5e7eb;
+  --color-accent: #6aa0ff;
+  --color-accent-fill: #2563eb;
+  --color-accent-fill-hover: #3b74f0;
+  --color-ok: #4ade80;
+  --color-err: #f87171;
+
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, "Noto Sans", sans-serif;
+}
+
+:host {
+  all: initial;
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: rgb(37 99 235 / 0.55);
+  color: #fff;
+}
