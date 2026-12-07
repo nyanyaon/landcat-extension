@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react'
 import {History as HistoryIcon, LayoutTemplate, ListChecks, Settings as SettingsIcon, X} from 'lucide-react'
-import iconUrl from '../images/landcat-logo-v1.png'
+import iconUrl from '../images/icons/icon-64.png'
 import {dismissMigrationNotices, ensureMigrated, getMigrationNotices, type MigrationNotice} from '../lib/storage'
 import {ConfirmProvider} from '../ui/Dialog'
 import {useSettings, useTargetTab} from '../ui/hooks'
@@ -69,7 +69,7 @@ function Shell() {
     <NavContext.Provider value={nav}>
       <TargetContext.Provider value={target}>
         <header className="flex items-center gap-2.5">
-          <img className="size-7 rounded-md bg-white/5 p-0.5" src={iconUrl} alt="" />
+          <img className="size-8 rounded-lg bg-[#f4f1e8] p-[3px]" src={iconUrl} alt="" />
           <div className="flex min-w-0 flex-col leading-tight">
             <h1 className="m-0 text-[15px] font-bold">LandCat</h1>
             <span className="truncate text-[11px] text-muted">Land Administrator Catalyst</span>

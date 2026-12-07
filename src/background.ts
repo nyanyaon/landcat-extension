@@ -52,7 +52,7 @@ function reportAutoRun(tabId: number, record: RunRecord) {
     if (!granted) return
     chrome.notifications.create(`landcat-${record.id}`, {
       type: 'basic',
-      iconUrl: chrome.runtime.getURL(chrome.runtime.getManifest().icons?.['128'] ?? 'images/landcat-logo-v1.png'),
+      iconUrl: chrome.runtime.getURL(chrome.runtime.getManifest().icons?.['128'] ?? 'images/icons/icon-128.png'),
       title: `Auto-run ${record.status}: ${record.scriptName}`,
       message: record.error ? record.error.slice(0, 200) : `Finished on ${record.targetHost} in ${record.durationMs ?? 0} ms`
     })

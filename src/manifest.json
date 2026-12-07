@@ -7,30 +7,30 @@
   "description": "Land Administrator Catalyst — run reviewed automation scripts on ATR/BPN pages and other sites you allow. Local-first.",
   "author": "nyanyaon",
   "icons": {
-    "16": "images/landcat-logo-v1.png",
-    "32": "images/landcat-logo-v1.png",
-    "48": "images/landcat-logo-v1.png",
-    "64": "images/landcat-logo-v1.png",
-    "128": "images/landcat-logo-v1.png"
+    "16": "images/icons/icon-16.png",
+    "32": "images/icons/icon-32.png",
+    "48": "images/icons/icon-48.png",
+    "64": "images/icons/icon-64.png",
+    "128": "images/icons/icon-128.png"
   },
   "chromium:action": {
     "default_icon": {
-      "16": "images/landcat-logo-v1.png",
-      "32": "images/landcat-logo-v1.png",
-      "48": "images/landcat-logo-v1.png",
-      "64": "images/landcat-logo-v1.png",
-      "128": "images/landcat-logo-v1.png"
+      "16": "images/icons/icon-16.png",
+      "32": "images/icons/icon-32.png",
+      "48": "images/icons/icon-48.png",
+      "64": "images/icons/icon-64.png",
+      "128": "images/icons/icon-128.png"
     },
     "default_title": "LandCat",
     "default_popup": "popup/index.html"
   },
   "firefox:browser_action": {
     "default_icon": {
-      "16": "images/landcat-logo-v1.png",
-      "32": "images/landcat-logo-v1.png",
-      "48": "images/landcat-logo-v1.png",
-      "64": "images/landcat-logo-v1.png",
-      "128": "images/landcat-logo-v1.png"
+      "16": "images/icons/icon-16.png",
+      "32": "images/icons/icon-32.png",
+      "48": "images/icons/icon-48.png",
+      "64": "images/icons/icon-64.png",
+      "128": "images/icons/icon-128.png"
     },
     "default_title": "LandCat",
     "default_popup": "popup/index.html"

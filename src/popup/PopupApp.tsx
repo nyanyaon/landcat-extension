@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useState} from 'react'
 import {AlertTriangle, CheckCircle2, ExternalLink, FlaskConical, Loader2, PanelRight, Play, Search, Square, XCircle} from 'lucide-react'
-import iconUrl from '../images/landcat-logo-v1.png'
+import iconUrl from '../images/icons/icon-64.png'
 import {describeError} from '../lib/errors'
 import {ensureMigrated} from '../lib/storage'
 import {matchesUrlPattern} from '../lib/url-match'
@@ -75,7 +75,7 @@ export default function PopupApp() {
   return (
     <>
       <header className="flex items-center gap-2">
-        <img className="size-6 rounded-md bg-white/5 p-0.5" src={iconUrl} alt="" />
+        <img className="size-7 rounded-md bg-[#f4f1e8] p-[2px]" src={iconUrl} alt="" />
         <h1 className="m-0 text-sm font-bold">LandCat</h1>
         <IconButton variant="ghost" className="ml-auto" label="Open the full manager" onClick={() => openSidePanel(target?.tabId)}>
           <PanelRight className="size-3.5" />
