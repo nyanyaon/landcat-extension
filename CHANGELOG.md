@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.1 — 2026-12-08
+
+- **Store builds without development hosts.** New `pnpm build:store:chrome`, `build:store:edge` and `build:store:firefox` build as usual, then `tools/strip-dev-hosts.mjs` removes `localhost` / `127.0.0.1` / `[::1]` from the built manifest (permissions, host permissions, `externally_connectable`, content-script and web-accessible-resource matches) and fails if any remain. `src/manifest.json` keeps localhost, so `pnpm dev`, `build:chrome` and the E2E tests are unchanged. Release zips are built from the store builds.
+
 ## 3.4.0 — 2026-12-08
 
 Extension side of LandCat ADR-0012, "extension pairing and sync" (web side: `docs/adr/0012-extension-pairing-and-sync.md` in the LandCat web repo).
