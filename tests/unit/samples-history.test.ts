@@ -2,52 +2,45 @@ import {beforeEach, describe, expect, it} from 'vitest'
 import {installChromeMock} from './chrome-mock'
 
 const mock = installChromeMock()
-const {TEMPLATES, installTemplate, templateUpdates, updateFromTemplate, installedTemplateIds} = await import('../../src/lib/templates')
+const {SAMPLES, SAMPLES_SEEDED_KEY, addSamples, seedSamples} = await import('../../src/lib/samples')
 const {validateDraft} = await import('../../src/lib/validation')
+const {scriptSafety} = await import('../../src/lib/safety')
 const history = await import('../../src/lib/history')
 const storage = await import('../../src/lib/storage')
 import type {RunRecord} from '../../src/lib/types'
 
 beforeEach(() => mock.reset())
 
-describe('templates', () => {
-  it('have unique ids, valid fields and parseable code', () => {
-    const ids = new Set<string>()
-    for (const t of TEMPLATES) {
-      expect(ids.has(t.id), t.id).toBe(false)
-      ids.add(t.id)
-      expect(validateDraft(t), t.id).toEqual({})
-      // Same wrapper the executor uses — must compile.
-      expect(() => new Function('LandCat', '"use strict";\nreturn (async () => {\n' + t.code + '\n})()'), t.id).not.toThrow()
-    }
-    expect(TEMPLATES.filter((t) => t.group !== 'Starter')).toHaveLength(11)
+describe('sample scripts', () => {
+  it('are valid, one read-only and one that changes through LandCat.mutate', () => {
+    for (const s of SAMPLES) expect(validateDraft(s), s.name).toEqual({})
+    expect(SAMPLES.map((s) => scriptSafety(s))).toEqual(['read-only', 'changes'])
+    expect(SAMPLES[1].code).toContain('LandCat.mutate(')
   })
 
-  it('every mutating template routes server writes through LandCat.mutate', () => {
-    for (const t of TEMPLATES.filter((x) => x.mutates)) expect(t.code, t.id).toContain('LandCat.mutate(')
+  it('seed an empty library once, even when called concurrently', async () => {
+    await Promise.all([seedSamples(), seedSamples()])
+    const list = await storage.getAllScripts()
+    expect(list.map((s) => s.name)).toEqual(SAMPLES.map((s) => s.name))
+    expect(list.every((s) => s.source.kind === 'sample')).toBe(true)
+
+    // Deleted samples stay deleted.
+    await storage.deleteScripts(list.map((s) => s.id))
+    await seedSamples()
+    expect(await storage.getAllScripts()).toHaveLength(0)
   })
 
-  it('installs with version metadata and offers updates with a restore point', async () => {
-    const t = TEMPLATES[0]
-    const s = await installTemplate(t)
-    expect(s.source).toEqual({kind: 'template', templateId: t.id, templateVersion: t.version})
-    expect(installedTemplateIds(await storage.getAllScripts()).has(t.id)).toBe(true)
-    expect(templateUpdates(await storage.getAllScripts())).toHaveLength(0)
+  it('never touch an existing library', async () => {
+    await storage.saveScript({name: 'Mine', description: '', urlPattern: '', code: 'return 1'})
+    await seedSamples()
+    expect((await storage.getAllScripts()).map((s) => s.name)).toEqual(['Mine'])
+    expect((await chrome.storage.local.get(SAMPLES_SEEDED_KEY))[SAMPLES_SEEDED_KEY]).toBe(true)
+  })
 
-    // The user edited the script locally, then a newer template version ships.
-    await storage.saveScript({...s, code: 'return "edited"'})
-    const next = {...t, version: t.version + 1, code: 'return "v2"'}
-    TEMPLATES[0] = next
-    try {
-      const updates = templateUpdates(await storage.getAllScripts())
-      expect(updates).toHaveLength(1)
-      const updated = await updateFromTemplate(updates[0].script, next)
-      expect(updated.code).toBe('return "v2"')
-      expect(updated.source).toMatchObject({templateVersion: t.version + 1})
-      expect((await storage.getRestorePoints(s.id))[0].script.code).toBe('return "edited"')
-    } finally {
-      TEMPLATES[0] = t
-    }
+  it('can be added back on request without duplicates', async () => {
+    expect(await addSamples()).toBe(2)
+    expect(await addSamples()).toBe(0)
+    expect(await storage.getAllScripts()).toHaveLength(2)
   })
 })
 

@@ -15,17 +15,13 @@ test('capture', async ({panel, context, server}) => {
   await panel.waitForTimeout(300)
   await shot('01-welcome')
 
-  await panel.getByRole('button', {name: 'Skip — go to my scripts'}).click()
-  await shot('02-empty-library')
+  await panel.getByRole('button', {name: 'Go to my scripts'}).click()
+  await shot('02-library-samples')
 
   await panel.getByRole('button', {name: 'Create script'}).first().click()
   await panel.waitForTimeout(300)
   await shot('03-login-gate')
-  await panel.getByRole('button', {name: 'Continue with templates'}).click()
-  await panel.getByRole('button', {name: 'Install Surat Ukur — Validasi all'}).click()
-  await panel.getByRole('button', {name: 'Install Surat Ukur — Extract & download rows'}).click()
-  await panel.waitForTimeout(300)
-  await shot('04-templates')
+  await panel.getByRole('button', {name: 'Continue without an account'}).click()
 
   await seedScript(panel, {
     id: 'a1',
@@ -47,9 +43,9 @@ test('capture', async ({panel, context, server}) => {
   await panel.waitForTimeout(300)
   await shot('05-library')
 
-  await panel.getByRole('button', {name: 'Open Surat Ukur — Validasi all'}).click()
+  await panel.getByRole('button', {name: 'Open Outline tables (change demo)'}).click()
   await shot('06-detail')
-  await panel.getByRole('button', {name: 'Run Surat Ukur — Validasi all'}).click()
+  await panel.getByRole('button', {name: 'Run Outline tables (change demo)'}).click()
   await panel.waitForTimeout(500)
   await shot('07-permit')
   await panel.getByLabel(/I understand/).check()
@@ -94,7 +90,7 @@ test('capture', async ({panel, context, server}) => {
   await panel.getByRole('tab', {name: 'Scripts'}).click()
   await panel.waitForTimeout(300)
   await shot('18-dark-library')
-  await panel.getByRole('button', {name: 'Run Surat Ukur — Validasi all'}).click()
+  await panel.getByRole('button', {name: 'Run Outline tables (change demo)'}).click()
   await panel.waitForTimeout(500)
   await shot('19-dark-permit')
   await panel.keyboard.press('Escape')

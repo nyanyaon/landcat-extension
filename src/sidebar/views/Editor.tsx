@@ -250,7 +250,7 @@ export default function Editor({draft}: {draft: ScriptDraft | Script}) {
             />
             <Toggle
               label="Dry run"
-              description="Only report what the script would change. Templates skip server updates; clicks and form submits are skipped."
+              description="Only report what the script would change. Changes wrapped in LandCat.mutate are skipped; clicks and form submits are skipped."
               checked={autoRun.dryRun}
               onChange={(v) => setAutoRun({...autoRun, dryRun: v})}
             />

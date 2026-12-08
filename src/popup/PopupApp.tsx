@@ -102,7 +102,7 @@ export default function PopupApp() {
         </div>
       ) : list.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-5 text-center text-[12px] text-muted">
-          {scripts.length === 0 ? 'No scripts yet. Install a template or write one in the manager.' : query ? 'No scripts match your search.' : 'All scripts are disabled.'}
+          {scripts.length === 0 ? 'No scripts yet. Add the samples or import scripts in the manager.' : query ? 'No scripts match your search.' : 'All scripts are disabled.'}
           <Button onClick={() => openSidePanel(target?.tabId)}>
             <ExternalLink className="size-3.5" aria-hidden="true" />
             Open manager
@@ -176,7 +176,7 @@ export default function PopupApp() {
       <footer className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2 text-[11px] text-muted">
         <span>{scripts.length} saved</span>
         <button type="button" className="inline-flex cursor-pointer items-center gap-1 rounded text-muted hover:text-fg" onClick={() => openSidePanel(target?.tabId)}>
-          History, templates & editing
+          History & editing
           <ExternalLink className="size-3" aria-hidden="true" />
         </button>
       </footer>

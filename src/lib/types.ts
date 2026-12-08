@@ -9,9 +9,14 @@ export type LogLine = {
   at: number
 }
 
-/** Where a script came from. Locally written scripts have `kind: 'local'`. */
+/**
+ * Where a script came from. Locally written scripts have `kind: 'local'`;
+ * `sample` scripts ship with LandCat. `template` is kept for scripts installed
+ * from the built-in templates of LandCat ≤ 3.2 (templates were removed).
+ */
 export type ScriptSource =
   | {kind: 'local'}
+  | {kind: 'sample'}
   | {kind: 'template'; templateId: string; templateVersion: number}
   | {
       kind: 'remote'

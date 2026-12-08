@@ -1,4 +1,4 @@
-import {test as base, chromium, type BrowserContext, type Page, type Worker} from '@playwright/test'
+import {expect as baseExpect, test as base, chromium, type BrowserContext, type Page, type Worker} from '@playwright/test'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -95,11 +95,12 @@ export const test = base.extend<Fixtures>({
   panel: async ({context, extensionId}, use) => {
     const p = await context.newPage()
     await p.goto(`chrome-extension://${extensionId}/sidebar/index.html`)
+    // Let first-install seeding finish so tests that write storage don't race it.
+    await baseExpect.poll(() => p.evaluate(async () => (await chrome.storage.local.get('landcat_samples_seeded')).landcat_samples_seeded)).toBe(true)
     await use(p)
   }
 })
 
-export const expect = test.expect
 
 /** Evaluate in an extension page: send a runtime message and return the response. */
 export function message<T>(p: Page, msg: unknown): Promise<T> {
@@ -142,3 +143,5 @@ export async function seedScript(p: Page, script: Record<string, unknown>) {
 export async function history(p: Page): Promise<Array<Record<string, any>>> {
   return p.evaluate(async () => (await chrome.storage.local.get('landcat_run_history')).landcat_run_history ?? [])
 }
+
+export const expect = baseExpect

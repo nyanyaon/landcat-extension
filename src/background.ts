@@ -11,6 +11,7 @@ import {markInterruptedRuns, upsertRun} from './lib/history'
 import type {Message, TabMessage} from './lib/messages'
 import {getSettings} from './lib/settings'
 import {ensureMigrated, getAllScripts, getScript} from './lib/storage'
+import {seedSamples} from './lib/samples'
 import type {RunRecord} from './lib/types'
 
 const firefox = isFirefoxBuild()
@@ -77,6 +78,7 @@ const autoRunner = createAutoRunner({
 
 async function init() {
   await ensureMigrated()
+  await seedSamples()
   await markInterruptedRuns()
 }
 chrome.runtime.onInstalled.addListener(() => void init())

@@ -121,8 +121,8 @@ export function runInPage(userCode: string, runId: string, opts: PageRunOptions)
       throw new Error('waitFor: timeout waiting for ' + selector)
     },
     /**
-     * Run a side effect, or only report it in dry-run mode. Every template
-     * wraps its server-mutating requests in this.
+     * Run a side effect, or only report it in dry-run mode. Scripts should
+     * wrap every server-mutating request in this.
      */
     async mutate<T>(label: string, fn: () => Promise<T> | T): Promise<T | null> {
       check()

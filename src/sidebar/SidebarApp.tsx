@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react'
-import {History as HistoryIcon, LayoutTemplate, ListChecks, Settings as SettingsIcon, X} from 'lucide-react'
+import {History as HistoryIcon, ListChecks, Settings as SettingsIcon, X} from 'lucide-react'
 import iconUrl from '../images/icons/icon-64.png'
 import {dismissMigrationNotices, ensureMigrated, getMigrationNotices, type MigrationNotice} from '../lib/storage'
 import {IconButton} from '../ui/Button'
@@ -23,12 +23,10 @@ import RunView from './views/RunView'
 import ScriptDetail from './views/ScriptDetail'
 import Settings from './views/Settings'
 import SignIn from './views/SignIn'
-import Templates from './views/Templates'
 import Welcome from './views/Welcome'
 
 const TABS: Array<{id: Tab; label: string; icon: typeof ListChecks}> = [
   {id: 'library', label: 'Scripts', icon: ListChecks},
-  {id: 'templates', label: 'Templates', icon: LayoutTemplate},
   {id: 'history', label: 'History', icon: HistoryIcon},
   {id: 'settings', label: 'Settings', icon: SettingsIcon}
 ]
@@ -95,7 +93,7 @@ function Shell() {
 
             {!welcome && (
               <nav aria-label="LandCat sections" className="shrink-0 border-b border-border px-2">
-                <ul role="tablist" className="m-0 grid list-none grid-cols-4 p-0">
+                <ul role="tablist" className="m-0 grid list-none grid-cols-3 p-0">
                   {TABS.map(({id, label, icon: Icon}) => {
                     const selected = activeTab === id
                     return (
@@ -184,7 +182,6 @@ function View({route}: {route: Route}) {
   switch (route.kind) {
     case 'tab':
       if (route.tab === 'history') return <History />
-      if (route.tab === 'templates') return <Templates />
       if (route.tab === 'settings') return <Settings />
       return <Library />
     case 'script':
