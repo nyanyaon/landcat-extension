@@ -12,9 +12,9 @@ export function useToast() {
 }
 
 const TONE: Record<Tone, {icon: typeof Info; cls: string}> = {
-  ok: {icon: CheckCircle2, cls: 'border-ok-border text-ok'},
-  err: {icon: XCircle, cls: 'border-err-border text-err'},
-  info: {icon: Info, cls: 'border-border-strong text-accent'}
+  ok: {icon: CheckCircle2, cls: 'text-ok'},
+  err: {icon: XCircle, cls: 'text-err'},
+  info: {icon: Info, cls: 'text-accent'}
 }
 
 export function ToastProvider({children}: {children: React.ReactNode}) {
@@ -26,7 +26,7 @@ export function ToastProvider({children}: {children: React.ReactNode}) {
   const push = useCallback(
     (tone: Tone, text: string) => {
       const id = next.current++
-      setToasts((t) => [...t.slice(-2), {id, tone, text}])
+      setToasts([{id, tone, text}]) // one at a time, so lists are never buried
       setTimeout(() => dismiss(id), tone === 'err' ? 8000 : 4000)
     },
     [dismiss]
@@ -41,15 +41,15 @@ export function ToastProvider({children}: {children: React.ReactNode}) {
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-start gap-2 rounded-lg border bg-surface-2 px-3 py-2 text-[12px] shadow-[0_8px_24px_rgb(0_0_0/0.45)] ${cls}`}
+              className={`pointer-events-auto flex animate-rise items-start gap-2.5 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-[13px] leading-snug shadow-[var(--shadow-dialog)] ${cls}`}
             >
-              <Icon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+              <Icon className="mt-px size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1 text-fg">{t.text}</span>
               <button
                 type="button"
                 aria-label="Dismiss notification"
                 onClick={() => dismiss(t.id)}
-                className="cursor-pointer rounded text-muted hover:text-fg"
+                className="-m-1 grid size-6 cursor-pointer place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg"
               >
                 <X className="size-3.5" />
               </button>

@@ -1,9 +1,9 @@
 import React, {useId} from 'react'
 
 export const inputCls =
-  'w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-[13px] text-fg placeholder:text-[#8a93a3] outline-none transition-colors focus:border-accent aria-[invalid=true]:border-err'
+  'w-full min-h-9 rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-[13px] text-fg placeholder:text-faint outline-none transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_18%,transparent)] aria-[invalid=true]:border-err'
 
-const labelCls = 'text-[11px] font-medium text-muted'
+const labelCls = 'text-[12px] font-medium text-fg'
 
 type FieldShellProps = {
   label: string
@@ -20,18 +20,18 @@ export function Field({label, hint, error, children, className = ''}: FieldShell
   const errId = error ? id + '-err' : undefined
   const describedBy = [errId, hintId].filter(Boolean).join(' ') || undefined
   return (
-    <div className={`flex flex-col gap-1 ${className}`}>
+    <div className={`flex flex-col gap-1.5 ${className}`}>
       <label htmlFor={id} className={labelCls}>
         {label}
       </label>
       {children({id, describedBy, invalid: !!error})}
       {error && (
-        <p id={errId} className="m-0 text-[11px] text-err" role="alert">
+        <p id={errId} className="m-0 text-[12px] leading-snug text-err" role="alert">
           {error}
         </p>
       )}
       {hint && !error && (
-        <p id={hintId} className="m-0 text-[11px] leading-snug text-muted">
+        <p id={hintId} className="m-0 text-[12px] leading-snug text-muted">
           {hint}
         </p>
       )}
@@ -98,11 +98,11 @@ type SelectProps = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange
 export function SelectField({label, hideLabel, onValue, options, className = '', ...rest}: SelectProps) {
   const id = useId()
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : labelCls}>
         {label}
       </label>
-      <select id={id} className={`${inputCls} cursor-pointer py-1 ${className}`} onChange={(e) => onValue(e.target.value)} {...rest}>
+      <select id={id} className={`${inputCls} cursor-pointer py-1 pr-8 ${className}`} onChange={(e) => onValue(e.target.value)} {...rest}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -125,8 +125,8 @@ type ToggleProps = {
 export function Toggle({label, description, checked, onChange, disabled}: ToggleProps) {
   const id = useId()
   return (
-    <div className="flex items-start gap-2.5">
-      <span className="relative mt-0.5 inline-flex shrink-0">
+    <div className="flex items-start gap-3 py-0.5">
+      <span className="relative mt-px inline-flex shrink-0">
         <input
           id={id}
           type="checkbox"
@@ -135,19 +135,19 @@ export function Toggle({label, description, checked, onChange, disabled}: Toggle
           disabled={disabled}
           aria-describedby={description ? id + '-d' : undefined}
           onChange={(e) => onChange(e.target.checked)}
-          className="peer h-4 w-7 cursor-pointer appearance-none rounded-full border border-border-strong bg-surface-3 transition-colors checked:border-accent-fill checked:bg-accent-fill disabled:cursor-not-allowed disabled:opacity-50"
+          className="peer h-5 w-9 cursor-pointer appearance-none rounded-full border border-border-strong bg-surface-3 transition-colors duration-150 checked:border-accent-fill checked:bg-accent-fill disabled:cursor-not-allowed disabled:opacity-50"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-[3px] left-[3px] size-2.5 rounded-full bg-muted transition-transform duration-150 peer-checked:translate-x-3 peer-checked:bg-white"
+          className="pointer-events-none absolute top-[3px] left-[3px] size-3.5 rounded-full bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-transform duration-200 ease-out peer-checked:translate-x-4 peer-checked:bg-white"
         />
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <label htmlFor={id} className="cursor-pointer text-[13px] leading-tight text-fg">
+        <label htmlFor={id} className="cursor-pointer text-[13px] leading-snug font-medium text-fg">
           {label}
         </label>
         {description && (
-          <span id={id + '-d'} className="text-[11px] leading-snug text-muted">
+          <span id={id + '-d'} className="text-[12px] leading-snug text-muted">
             {description}
           </span>
         )}

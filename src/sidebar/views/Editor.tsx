@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react'
-import {ArrowLeft, FlaskConical, History as HistoryIcon, Play, Save, Trash2, Zap} from 'lucide-react'
+import {FlaskConical, History as HistoryIcon, Play, Save, Trash2, Zap} from 'lucide-react'
 import {deleteScript, getRestorePoints, saveScript, ValidationError} from '../../lib/storage'
 import {isBroadPattern} from '../../lib/url-match'
 import {DEFAULT_AUTORUN, hasErrors, LIMITS, normalizeAutoRun, validateDraft, type FieldErrors} from '../../lib/validation'
@@ -10,6 +10,7 @@ import {useConfirm} from '../../ui/Dialog'
 import {SelectField, TextAreaField, TextField, Toggle} from '../../ui/Field'
 import {useSettings} from '../../ui/hooks'
 import {useToast} from '../../ui/Toast'
+import {ViewHeader} from '../../ui/kit'
 import Cheatsheet from '../components/Cheatsheet'
 import {useNav, useRunAction, useTarget} from '../nav'
 
@@ -142,16 +143,10 @@ export default function Editor({draft}: {draft: ScriptDraft | Script}) {
   const runTest = (dryRun: boolean) => run({id: draft.id, name: name || 'Unsaved draft', urlPattern, code, timeoutMs: build().timeoutMs}, {dryRun, trigger: 'editor-test', saved: false})
 
   return (
-    <section aria-labelledby="ed-title" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" onClick={onBack} aria-label="Back">
-          <ArrowLeft className="size-3.5" />
-        </Button>
-        <h2 id="ed-title" className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">
-          {existing ? 'Edit script' : 'New script'}
-        </h2>
-        {existing && <span className="text-[11px] text-muted">rev {existing.revision}</span>}
-      </div>
+    <section aria-labelledby="ed-title" className="flex flex-col gap-4">
+      <ViewHeader id="ed-title" title={existing ? 'Edit script' : 'New script'} onBack={onBack}>
+        {existing && <span className="text-[12px] text-muted">Revision {existing.revision}</span>}
+      </ViewHeader>
 
       {existing?.source.kind === 'remote' && (
         <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-2 text-[11px] text-muted">
@@ -188,7 +183,7 @@ export default function Editor({draft}: {draft: ScriptDraft | Script}) {
         {target && !target.restricted && target.host && (
           <button
             type="button"
-            className="w-fit cursor-pointer text-[11px] text-accent underline underline-offset-2"
+            className="w-fit cursor-pointer text-[12px] font-medium text-accent underline underline-offset-2"
             onClick={() => setUrlPattern(`*://${target.host}/*`)}
           >
             Use current site ({target.host})
@@ -228,8 +223,8 @@ export default function Editor({draft}: {draft: ScriptDraft | Script}) {
         }}
       />
 
-      <fieldset className="m-0 flex flex-col gap-2.5 rounded-md border border-border p-2.5">
-        <legend className="inline-flex items-center gap-1 px-1 text-[11px] font-medium text-muted">
+      <fieldset className="m-0 flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
+        <legend className="inline-flex items-center gap-1 px-1 text-[12px] font-semibold text-muted">
           <Zap className="size-3" aria-hidden="true" />
           Auto-run
         </legend>
@@ -241,7 +236,7 @@ export default function Editor({draft}: {draft: ScriptDraft | Script}) {
           onChange={onToggleAutoRun}
         />
         {errors.autoRun && (
-          <p className="m-0 text-[11px] text-err" role="alert">
+          <p className="m-0 text-[12px] text-err" role="alert">
             {errors.autoRun}
           </p>
         )}
@@ -269,7 +264,7 @@ export default function Editor({draft}: {draft: ScriptDraft | Script}) {
         )}
       </fieldset>
 
-      <div className="sticky bottom-0 -mx-0.5 flex flex-wrap items-center gap-1.5 border-t border-border bg-bg px-0.5 pt-2.5 pb-0.5">
+      <div className="sticky -bottom-6 -mx-4 flex flex-wrap items-center gap-2 border-t border-border bg-bg/95 px-4 pt-3 pb-6 backdrop-blur-sm">
         <Button variant="primary" onClick={onSave} disabled={saving}>
           <Save className="size-3.5" aria-hidden="true" />
           {saving ? 'Saving…' : 'Save'}
@@ -289,8 +284,8 @@ export default function Editor({draft}: {draft: ScriptDraft | Script}) {
           </Button>
         )}
         {existing && (
-          <Button variant="danger" className="ml-auto" onClick={onDelete} aria-label={`Delete ${existing.name}`}>
-            <Trash2 className="size-3.5" />
+          <Button variant="danger" className="ml-auto !w-8 !px-0" onClick={onDelete} aria-label={`Delete ${existing.name}`} title="Delete">
+            <Trash2 />
           </Button>
         )}
       </div>

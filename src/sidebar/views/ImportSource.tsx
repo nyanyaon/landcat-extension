@@ -77,9 +77,9 @@ export default function ImportSource() {
   }
 
   return (
-    <section aria-labelledby="imp-title" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
+    <section aria-labelledby="imp-title" className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" onClick={nav.back} aria-label="Back">
+        <Button variant="ghost" className="-ml-1.5 !w-8 !px-0" onClick={nav.back} aria-label="Back">
           <ArrowLeft className="size-3.5" />
         </Button>
         <h2 id="imp-title" className="m-0 text-sm font-semibold">
@@ -90,7 +90,7 @@ export default function ImportSource() {
         Imported code runs with your login on the sites it targets. You will see the full code, its source and a trust label before anything is saved.
       </p>
 
-      <form onSubmit={fromUrl} className="flex flex-col gap-2 rounded-md border border-border bg-surface p-2.5">
+      <form onSubmit={fromUrl} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5">
         <h3 className="m-0 inline-flex items-center gap-1.5 text-[12px] font-semibold">
           <Link2 className="size-3.5 text-accent" aria-hidden="true" />
           From a link
@@ -116,7 +116,7 @@ export default function ImportSource() {
       {blockedOrigin && (
         <div className="flex flex-col gap-1.5 rounded-md border border-warn-border bg-surface p-2.5 text-[12px]">
           <p className="m-0">
-            LandCat can read <span className="font-mono text-[11px]">{blockedOrigin.origin}</span> if you allow it. This only lets LandCat download from that
+            LandCat can read <span className="font-mono text-[12px]">{blockedOrigin.origin}</span> if you allow it. This only lets LandCat download from that
             address; nothing is installed until you review it.
           </p>
           <Button className="self-start" onClick={grantAndRetry}>
@@ -125,7 +125,7 @@ export default function ImportSource() {
         </div>
       )}
 
-      <div className="flex flex-col gap-2 rounded-md border border-border bg-surface p-2.5">
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5">
         <h3 className="m-0 inline-flex items-center gap-1.5 text-[12px] font-semibold">
           <Store className="size-3.5 text-accent" aria-hidden="true" />
           From a catalog
@@ -133,11 +133,11 @@ export default function ImportSource() {
         {settings.catalogUrl ? (
           <>
             <p className="m-0 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
-              <span className="break-all font-mono text-[11px] text-fg">{settings.catalogUrl}</span>
+              <span className="break-all font-mono text-[12px] text-fg">{settings.catalogUrl}</span>
               {settings.catalogKeys.length > 0 ? <Badge tone="ok">{settings.catalogKeys.length} signing key(s)</Badge> : <Badge tone="warn">No signing keys</Badge>}
             </p>
             {catalogError && (
-              <p className="m-0 text-[11px] text-err" role="alert">
+              <p className="m-0 text-[12px] text-err" role="alert">
                 {catalogError}
               </p>
             )}

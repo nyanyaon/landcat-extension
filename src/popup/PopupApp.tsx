@@ -2,13 +2,14 @@ import React, {useEffect, useMemo, useState} from 'react'
 import {AlertTriangle, CheckCircle2, ExternalLink, FlaskConical, Loader2, PanelRight, Play, Search, Square, XCircle} from 'lucide-react'
 import iconUrl from '../images/icons/icon-64.png'
 import {describeError} from '../lib/errors'
+import {patternSite} from '../lib/safety'
 import {ensureMigrated} from '../lib/storage'
 import {matchesUrlPattern} from '../lib/url-match'
 import type {RunRecord, Script} from '../lib/types'
 import Button, {IconButton} from '../ui/Button'
 import {inputCls} from '../ui/Field'
 import {formatDuration, formatResult} from '../ui/format'
-import {useScripts, useTargetTab, type TargetTab} from '../ui/hooks'
+import {useApplyTheme, useScripts, useSettings, useTargetTab, type TargetTab} from '../ui/hooks'
 import {cancelRun, preflight, startRun} from '../ui/run-client'
 
 // Called synchronously from a click so the browser sees the user gesture.
@@ -31,6 +32,8 @@ type RunState = {scriptId: string; runId: string; record: RunRecord | null; erro
 export default function PopupApp() {
   const {value: scripts, loaded} = useScripts()
   const target = useTargetTab()
+  const {settings} = useSettings()
+  useApplyTheme(settings.theme)
   const [query, setQuery] = useState('')
   const [run, setRun] = useState<RunState | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -118,7 +121,7 @@ export default function PopupApp() {
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="m-0 truncate text-[12px] font-semibold">{s.name}</p>
-                    <p className={`m-0 mt-0.5 truncate text-[10px] ${here ? 'text-accent' : 'text-muted'}`}>{here ? 'Matches this page' : s.urlPattern || 'Any page'}</p>
+                    <p className={`m-0 mt-0.5 truncate text-[10px] ${here ? 'text-accent' : 'text-muted'}`}>{here ? 'Matches this page' : patternSite(s.urlPattern)}</p>
                   </div>
                   {busy ? (
                     <Button variant="danger" size="sm" onClick={() => cancelRun(active!.runId)}>

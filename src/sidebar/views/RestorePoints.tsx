@@ -29,17 +29,17 @@ export default function RestorePoints({script}: {script: Script}) {
   }
 
   return (
-    <section aria-labelledby="rp-title" className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-0.5">
+    <section aria-labelledby="rp-title" className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" onClick={nav.back} aria-label="Back">
+        <Button variant="ghost" className="-ml-1.5 !w-8 !px-0" onClick={nav.back} aria-label="Back">
           <ArrowLeft className="size-3.5" />
         </Button>
-        <h2 id="rp-title" className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">
+        <h2 id="rp-title" className="m-0 min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em]">
           Earlier versions of {script.name}
         </h2>
       </div>
       {points === null ? (
-        <div className="h-16 animate-pulse rounded-md border border-border bg-surface" aria-busy="true" />
+        <div className="h-16 animate-pulse rounded-xl border border-border bg-surface" aria-busy="true" />
       ) : points.length === 0 ? (
         <p className="m-0 text-[12px] text-muted">No earlier versions. Versions are saved before updates from templates, imports and catalogs.</p>
       ) : (
@@ -48,11 +48,11 @@ export default function RestorePoints({script}: {script: Script}) {
             const diff = lineDiff(script.code, p.script.code)
             const s = diffStats(diff)
             return (
-              <li key={p.savedAt} className="flex flex-col gap-1.5 rounded-md border border-border bg-surface p-2.5">
+              <li key={p.savedAt} className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface p-2.5">
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="m-0 text-[12px] font-semibold">{p.reason}</p>
-                    <p className="m-0 text-[11px] text-muted">
+                    <p className="m-0 text-[12px] text-muted">
                       {formatDateTime(p.savedAt)} · revision {p.script.revision} · +{s.added} / −{s.removed} vs. current
                     </p>
                   </div>
@@ -62,7 +62,7 @@ export default function RestorePoints({script}: {script: Script}) {
                   </Button>
                 </div>
                 <details>
-                  <summary className="cursor-pointer text-[11px] text-accent">Show differences</summary>
+                  <summary className="cursor-pointer text-[12px] text-accent">Show differences</summary>
                   <div className="mt-1">
                     <DiffView lines={diff} />
                   </div>
