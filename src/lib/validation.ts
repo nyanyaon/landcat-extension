@@ -89,7 +89,7 @@ export function hasErrors(errors: FieldErrors): boolean {
   return Object.keys(errors).length > 0
 }
 
-const TRUST_VALUES: SourceTrust[] = ['signed', 'allowlisted', 'unsigned', 'local-dev']
+const TRUST_VALUES: SourceTrust[] = ['signed', 'allowlisted', 'unsigned', 'local-dev', 'paired']
 
 function str(v: unknown, max: number): string {
   return typeof v === 'string' ? v.slice(0, max) : ''

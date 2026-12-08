@@ -4,7 +4,7 @@ import iconUrl from '../images/icons/icon-64.png'
 import {dismissMigrationNotices, ensureMigrated, getMigrationNotices, type MigrationNotice} from '../lib/storage'
 import {IconButton} from '../ui/Button'
 import {ConfirmProvider} from '../ui/Dialog'
-import {useAccount, useApplyTheme, useSettings, useTargetTab} from '../ui/hooks'
+import {useAccount, useApplyTheme, usePairing, useSettings, useTargetTab} from '../ui/hooks'
 import {Avatar} from '../ui/kit'
 import {ToastProvider} from '../ui/Toast'
 import {CreateGateProvider} from './components/CreateGate'
@@ -17,6 +17,7 @@ import Editor from './views/Editor'
 import History from './views/History'
 import ImportSource from './views/ImportSource'
 import ImportReview from './views/ImportReview'
+import {LandcatAccountView} from './views/LandcatAccount'
 import Library from './views/Library'
 import RestorePoints from './views/RestorePoints'
 import RunView from './views/RunView'
@@ -49,6 +50,14 @@ function Shell() {
   }, [])
 
   const route = stack[stack.length - 1]
+
+  // A pairing started on the LandCat page opens the account screen for confirmation.
+  const pairing = usePairing()
+  const pairingKey = pairing && pairing.phase === 'confirm' ? `${pairing.origin}|${pairing.code}` : null
+  useEffect(() => {
+    if (!pairingKey) return
+    setStack((s) => (s[s.length - 1].kind === 'landcat' || (s[0].kind === 'tab' && s[0].tab === 'settings' && s.length === 1) ? s : [...s, {kind: 'landcat'}]))
+  }, [pairingKey])
   const nav: Nav = useMemo(
     () => ({
       route,
@@ -60,7 +69,7 @@ function Shell() {
   )
 
   const activeTab: Tab = (stack[0].kind === 'tab' ? stack[0].tab : 'library') as Tab
-  const welcome = loaded && !settings.onboardingCompleted && stack.length === 1
+  const welcome = loaded && !settings.onboardingCompleted && stack.length === 1 && !pairingKey
 
   const dismiss = useCallback(async () => {
     await dismissMigrationNotices()
@@ -204,6 +213,8 @@ function View({route}: {route: Route}) {
       return <BundleImport preview={route.preview} fileName={route.fileName} />
     case 'restore':
       return <RestorePoints script={route.script} />
+    case 'landcat':
+      return <LandcatAccountView />
   }
 }
 

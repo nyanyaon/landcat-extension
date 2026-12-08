@@ -32,7 +32,11 @@ export type ScriptSource =
       trust: SourceTrust
     }
 
-export type SourceTrust = 'signed' | 'allowlisted' | 'unsigned' | 'local-dev'
+/**
+ * `paired`: from the library of the LandCat account this browser is paired
+ * with (device token over HTTPS, SHA-256 of each script checked).
+ */
+export type SourceTrust = 'signed' | 'allowlisted' | 'unsigned' | 'local-dev' | 'paired'
 
 export type AutoRunConfig = {
   /** Off by default. Turning it on requires a valid, non-broad URL pattern. */
@@ -155,4 +159,10 @@ export type Settings = {
   trustedOrigins: string[]
   /** Public keys (JWK, ECDSA P-256) for verifying signed catalog manifests. */
   catalogKeys: Array<{keyId: string; jwk: JsonWebKey}>
+  /**
+   * Send run summaries of LandCat-synced scripts to the paired account. Local
+   * off overrides the account's setting; on only matters if the account
+   * allows it too.
+   */
+  shareRunSummaries: boolean
 }

@@ -25,6 +25,7 @@ export type Route =
   | {kind: 'review'; candidates: ImportCandidate[]; origin: string}
   | {kind: 'bundle'; preview: BundlePreview; fileName: string}
   | {kind: 'restore'; script: Script}
+  | {kind: 'landcat'}
 
 export type Nav = {
   route: Route

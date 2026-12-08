@@ -14,7 +14,8 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
   catalogUrl: '',
   trustedOrigins: [],
-  catalogKeys: []
+  catalogKeys: [],
+  shareRunSummaries: true
 }
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -41,7 +42,8 @@ export function normalizeSettings(raw: unknown): Settings {
       ? v.catalogKeys
           .filter((k) => k && typeof k === 'object' && typeof k.keyId === 'string' && k.jwk && typeof k.jwk === 'object')
           .slice(0, 20)
-      : []
+      : [],
+    shareRunSummaries: v.shareRunSummaries !== false
   }
 }
 

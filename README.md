@@ -70,8 +70,18 @@ Nothing fetched is installed without the **review screen**: name, description, t
 - Limits: 1 MB response (streamed, enforced while reading), 100 scripts, 15 s timeout, field lengths (name 120, description 1000, pattern 500, code 200 000).
 - If the server does not allow cross-origin reads, LandCat offers **Allow and retry**, which asks for read access to that one origin.
 - Each installed script stores source URL, remote id, publisher, version, updated time, trust label and content hash. Re-importing detects duplicates: *identical* (offer reinstall), *update* (diff + restore point), *conflict* (same name from elsewhere → install as copy).
-- **Trust labels**: *Signed* (catalog signature verified with a key you configured), *Trusted origin* (origin you allowlisted, not signed), *Unsigned*, *Local dev*.
+- **Trust labels**: *Signed* (catalog signature verified with a key you configured), *Trusted origin* (origin you allowlisted, not signed), *Unsigned*, *Local dev*, *Akun LandCat* (synced from the paired account; SHA-256 checked).
 - **Catalogs**: no catalog is configured by default. Set one in Settings; LandCat reads `{address}/api/public/scripts`. Signed manifests carry `signature: {keyId, alg: 'ES256', value}` — an ECDSA P-256/SHA-256 signature over the canonical JSON (sorted keys) of `scripts`. A present-but-invalid signature blocks the whole catalog.
+
+## LandCat account (pairing and sync)
+
+Optional. Pairs this browser with a verified account on the LandCat web app (ADR-0012 there) so scripts assigned to that account are **offered** here.
+
+- **Pairing** starts on the LandCat page (*Extension Saya*): the page relays a 6-character code to the extension, which shows it in the side panel (*Akun LandCat*) next to the account origin. Press **Hubungkan** only if it matches the page, then allow the device on the page. The code can also be typed in Settings → Akun LandCat → *Hubungkan dengan kode*. PKCE S256; no password ever reaches the extension.
+- **Sync** (`GET /api/extension/v1/library`) runs on pairing, browser start, every 45 min, on request from the page and with *Sinkron sekarang*. Each script's SHA-256 is verified. New scripts and new versions go through the review screen (diff for updates; auto-run stays off); until approved, the installed version keeps running. Withdrawn scripts are labelled *Tidak lagi ditugaskan* and are never deleted automatically.
+- **Sent to LandCat:** heartbeat (extension version, browser name + major version, revision of the LandCat scripts installed, sync status/error code) and — unless switched off by you or the account — run summaries of LandCat scripts only: script id/version, outcome, error code, hostname, dry run, start time, duration. Never URLs, page content, form values, logs, results or cookies.
+- **Tokens** live in `chrome.storage.local` (`landcat_link`); *Putuskan* deletes them (revoke the device on the web to cut it off server-side).
+- **Origins:** `src/lib/config.ts` → `LANDCAT_PRODUCTION_ORIGINS` (`https://landcat.veeutech.app`) and `LANDCAT_DEV_ORIGIN` (`http://localhost:3000`, development builds; production builds only if listed in `EXTENSION_PUBLIC_LANDCAT_ORIGINS`). Each origin must also appear in `src/manifest.json` (bridge content script, `chromium:externally_connectable`, host permissions) — a unit test checks this.
 
 ## Library export / import
 
@@ -89,6 +99,8 @@ Export all or selected scripts as JSON (`format: "landcat.scripts"`, `schemaVers
 | optional host `*://*/*` | Requested **per origin** the first time you run on (or import from) another site. |
 | optional `notifications` | Only if you enable auto-run notifications. |
 | `sidePanel` (Chromium) | The manager. |
+| `alarms` | Periodic LandCat library sync. |
+| host + content script on the LandCat origin(s), `externally_connectable` (Chromium) | Page bridge with the LandCat web app and its `/api/extension/v1` API. Nothing is injected elsewhere. |
 
 Removed in 3.1: `<all_urls>` host access and the content script on every site.
 
@@ -137,7 +149,7 @@ CI (`.github/workflows/ci.yml`): install, `pnpm audit` (high+), lint, typecheck,
 
 ## Storage keys and migrations
 
-`landcat_scripts` (schema 2), `landcat_schema_version`, `landcat_settings`, `landcat_run_history`, `landcat_restore_points`, `landcat_migration_notices`, `landcat_diagnostics`, `landcat_backup_before_import`; dev mode only: `landcat_dev_credits`, `landcat_dev_used_codes`. Migration v1 → v2 runs automatically from the background on install/startup and from every UI entry point; it is idempotent and covered by unit tests. See `CHANGELOG.md`.
+`landcat_scripts` (schema 2), `landcat_schema_version`, `landcat_settings`, `landcat_run_history`, `landcat_restore_points`, `landcat_migration_notices`, `landcat_diagnostics`, `landcat_backup_before_import`, `landcat_link`, `landcat_link_library`, `landcat_link_run_queue` (and `landcat_link_pairing` in session storage while pairing); dev mode only: `landcat_dev_credits`, `landcat_dev_used_codes`. Migration v1 → v2 runs automatically from the background on install/startup and from every UI entry point; it is idempotent and covered by unit tests. See `CHANGELOG.md`.
 
 ## Project layout
 

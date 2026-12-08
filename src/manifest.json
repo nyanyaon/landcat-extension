@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/chrome-manifest.json",
   "chromium:manifest_version": 3,
   "firefox:manifest_version": 2,
-  "version": "3.3.0",
+  "version": "3.4.0",
   "name": "LandCat",
   "description": "Land Administrator Catalyst — run reviewed automation scripts on ATR/BPN pages and other sites you allow. Local-first.",
   "author": "nyanyaon",
@@ -43,11 +43,14 @@
     "default_panel": "sidebar/index.html",
     "default_title": "LandCat"
   },
-  "chromium:permissions": ["sidePanel", "storage", "scripting", "activeTab", "tabs"],
-  "chromium:host_permissions": ["*://*.atrbpn.go.id/*"],
+  "chromium:permissions": ["sidePanel", "storage", "scripting", "activeTab", "tabs", "alarms"],
+  "chromium:host_permissions": ["*://*.atrbpn.go.id/*", "https://landcat.veeutech.app/*", "http://localhost/*"],
+  "chromium:externally_connectable": {
+    "matches": ["https://landcat.veeutech.app/*", "http://localhost/*"]
+  },
   "chromium:optional_host_permissions": ["*://*/*"],
   "chromium:optional_permissions": ["notifications"],
-  "firefox:permissions": ["storage", "scripting", "activeTab", "tabs", "*://*.atrbpn.go.id/*"],
+  "firefox:permissions": ["storage", "scripting", "activeTab", "tabs", "alarms", "*://*.atrbpn.go.id/*", "https://landcat.veeutech.app/*", "http://localhost/*"],
   "firefox:optional_permissions": ["*://*/*", "notifications"],
   "firefox:browser_specific_settings": {
     "gecko": {
@@ -66,6 +69,11 @@
     {
       "matches": ["*://*.atrbpn.go.id/*"],
       "js": ["content/scripts.tsx"]
+    },
+    {
+      "matches": ["https://landcat.veeutech.app/*", "http://localhost/*"],
+      "js": ["content/landcat-bridge.ts"],
+      "run_at": "document_start"
     }
   ]
 }

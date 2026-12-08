@@ -46,6 +46,7 @@ System UI stack (`--font-sans`) and system mono for code, paths and logs only. B
 - **Run permit** (`sidebar/components/RunPermit.tsx`): opens for runs that change data or have a pattern warning. Run and change data stays disabled until "I understand this will change records on {host}" is checked, and "Dry run first" is always offered.
 - **Login gate** (`sidebar/components/CreateGate.tsx`): `useCreateScript().create()` / `requireAccount()` gate creating and duplicating scripts. Sample scripts, imports and runs are never gated. The gate's secondary action is "Continue without an account" (back to Scripts).
 - **Wizard**: 5 steps. The script can only be saved turned on after a successful dry run.
+- **Akun LandCat** (`sidebar/views/LandcatAccount.tsx`, Settings section and a pushed screen opened by a pairing from the web): the pairing code sits on a monospace well split 3-3 with a short rule, next to the account origin; the one primary action is *Hubungkan*. Link health is a `Badge` with icon and word (Tersinkron, Perlu ditinjau, Sinkron gagal, Versi usang, Belum sinkron). Synced scripts wear the `Akun LandCat` trust badge (accent); library rows show *Pembaruan tersedia* / *Tidak lagi ditugaskan* badges. Copy for this feature is Indonesian, matching the LandCat web app.
 - **Disclosure over density**: raw logs, error text, code and administrator settings sit behind a disclosure.
 
 ## Motion
