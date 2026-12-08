@@ -1,13 +1,21 @@
 import {expect, history, message, seedScript, tabIdFor, test} from './fixtures'
 
-test('fresh install: truthful onboarding, no silent seeding, no page injection', async ({panel, context, server}) => {
+test('fresh install: onboarding, two sample scripts, no page injection', async ({panel, context, server}) => {
   await expect(panel.getByRole('heading', {name: 'Welcome to LandCat'})).toBeVisible()
   const scripts = await panel.evaluate(async () => (await chrome.storage.local.get('landcat_scripts')).landcat_scripts ?? [])
-  expect(scripts).toHaveLength(0)
+  expect(scripts.map((s: {name: string; source: {kind: string}}) => [s.name, s.source.kind])).toEqual([
+    ['Page check (safe test)', 'sample'],
+    ['Outline tables (change demo)', 'sample']
+  ])
+  // The samples sit on the Scripts page with their safety tags; there is no Templates tab.
+  await panel.getByRole('button', {name: 'Go to my scripts'}).click()
+  await expect(panel.getByRole('button', {name: 'Run Page check (safe test)'})).toBeVisible()
+  await expect(panel.getByRole('button', {name: 'Run Outline tables (change demo)'})).toBeVisible()
+  await expect(panel.getByRole('tab', {name: 'Templates'})).toHaveCount(0)
   // No account is needed for the core utility: the header offers sign-in, nothing forces it.
   await expect(panel.getByRole('button', {name: 'Sign in', exact: true})).toBeVisible()
 
-  // ATR/BPN page with no scripts: the content script injects nothing.
+  // ATR/BPN page with no site-specific scripts (samples have no pattern): nothing is injected.
   const bpn = await context.newPage()
   await bpn.goto(server.atr('/DokumenPengukuran/SuratUkur'))
   await bpn.waitForTimeout(800)
@@ -20,10 +28,8 @@ test('fresh install: truthful onboarding, no silent seeding, no page injection',
   expect(await other.locator('[data-landcat-panel]').count()).toBe(0)
 })
 
-test('install template from UI, run from page panel, bound to that tab, history recorded', async ({panel, context, server}) => {
-  await panel.getByRole('button', {name: 'Browse templates'}).click()
-  await panel.getByRole('button', {name: 'Install Surat Ukur — Extract & download rows'}).click()
-  await expect(panel.getByText('Installed “Surat Ukur — Extract & download rows”.')).toBeVisible()
+test('run from page panel, bound to that tab, history recorded', async ({panel, context, server}) => {
+  await seedScript(panel, {id: 'su', name: 'Count Surat Ukur rows', urlPattern: '*://dokumen.atrbpn.go.id/DokumenPengukuran/SuratUkur*', code: "return {rows: document.querySelectorAll('#listsuplaceholder > tr').length}"})
 
   const page1 = await context.newPage()
   await page1.goto(server.atr('/DokumenPengukuran/SuratUkur?n=one'))
@@ -31,7 +37,7 @@ test('install template from UI, run from page panel, bound to that tab, history 
   await page2.goto(server.atr('/DokumenPengukuran/SuratUkur?n=two'))
   await page2.bringToFront()
 
-  const runBtn = page1.locator('[data-landcat-panel]').getByRole('button', {name: 'Run Surat Ukur — Extract & download rows', exact: true})
+  const runBtn = page1.locator('[data-landcat-panel]').getByRole('button', {name: 'Run Count Surat Ukur rows', exact: true})
   await page1.locator('[data-landcat-panel]').getByRole('button', {name: 'Show LandCat panel'}).click()
   await runBtn.click()
   await expect(page1.locator('[data-landcat-panel]').getByText('Done')).toBeVisible({timeout: 15_000})
@@ -133,7 +139,7 @@ test('auto-run: off by default, runs when opted in, asks in the page when confir
 })
 
 test('remote import requires review and labels the source', async ({panel, server}) => {
-  await panel.getByRole('button', {name: 'Skip — go to my scripts'}).click()
+  await panel.getByRole('button', {name: 'Go to my scripts'}).click()
   await panel.getByRole('button', {name: 'More library actions'}).click()
   await panel.getByRole('menuitem', {name: 'Import from a link'}).click()
   // A source without CORS: the user is offered an explicit access grant, nothing is fetched or saved.
@@ -147,19 +153,20 @@ test('remote import requires review and labels the source', async ({panel, serve
   await expect(panel.getByText('Local dev')).toBeVisible()
   await expect(panel.getByText('E2E Publisher')).toBeVisible()
   await expect(panel.locator('pre', {hasText: 'return document.title'})).toBeVisible()
-  expect(await panel.evaluate(async () => ((await chrome.storage.local.get('landcat_scripts')).landcat_scripts ?? []).length)).toBe(0)
+  const mine = () => panel.evaluate(async () => ((await chrome.storage.local.get('landcat_scripts')).landcat_scripts ?? []).filter((s: {source: {kind: string}}) => s.source.kind !== 'sample'))
+  expect(await mine()).toHaveLength(0)
   await panel.getByRole('button', {name: 'Install', exact: true}).click()
   await expect(panel.getByText(/Installed as “Remote reader”/)).toBeVisible()
-  const [s] = await panel.evaluate(async () => (await chrome.storage.local.get('landcat_scripts')).landcat_scripts)
+  const [s] = await mine()
   expect(s.source).toMatchObject({kind: 'remote', trust: 'local-dev', publisher: 'E2E Publisher', version: '1.0.0'})
   expect(s.contentHash).toMatch(/^[0-9a-f]{64}$/)
 })
 
-test('creating a script needs an account; templates do not', async ({panel}) => {
-  await panel.getByRole('button', {name: 'Skip — go to my scripts'}).click()
+test('creating a script needs an account; running does not', async ({panel}) => {
+  await panel.getByRole('button', {name: 'Go to my scripts'}).click()
   await panel.getByRole('button', {name: 'Create script'}).first().click()
   await expect(panel.getByRole('heading', {name: 'Create your own automation'})).toBeVisible()
-  await expect(panel.getByText('Templates can be used without an account.')).toBeVisible()
+  await expect(panel.getByText('Running, importing and the sample scripts work without an account.')).toBeVisible()
   await panel.getByRole('button', {name: 'Sign in to create'}).click()
   await panel.getByLabel('Email').fill('clerk@example.org')
   await panel.getByRole('button', {name: 'Continue with email'}).click()

@@ -1,9 +1,9 @@
 import React, {useMemo, useRef, useState} from 'react'
-import {CheckSquare, Download, FileUp, LayoutTemplate, Play, Plus, Power, PowerOff, Search, Star, Trash2, Upload, X} from 'lucide-react'
+import {CheckSquare, Download, FileUp, FlaskConical, Inbox, Play, Plus, Power, PowerOff, Search, Star, Trash2, Upload, X} from 'lucide-react'
 import {parseBundle} from '../../lib/bundle'
 import {attentionReasons, patternSite, scriptSafety, type Safety} from '../../lib/safety'
 import {deleteScripts, patchScripts} from '../../lib/storage'
-import {templateUpdates} from '../../lib/templates'
+import {addSamples} from '../../lib/samples'
 import {matchesUrlPattern} from '../../lib/url-match'
 import type {RunRecord, Script} from '../../lib/types'
 import {SafetyTag, StatusStamp} from '../../ui/badges'
@@ -41,7 +41,6 @@ export default function Library() {
   const rows = useMemo<Row[]>(() => {
     const last = new Map<string, RunRecord>()
     for (const r of history) if (r.scriptId && !last.has(r.scriptId)) last.set(r.scriptId, r)
-    const updates = new Set(templateUpdates(scripts).map((u) => u.script.id))
     return scripts.map((s) => {
       const safety = scriptSafety(s)
       const lastRun = last.get(s.id)
@@ -49,7 +48,7 @@ export default function Library() {
         script: s,
         safety,
         lastRun,
-        attention: attentionReasons(s, {safety, hasUpdate: updates.has(s.id), lastRun}).map((r) => r.text),
+        attention: attentionReasons(s, {safety, lastRun}).map((r) => r.text),
         here: !!target && !!s.urlPattern && matchesUrlPattern(s.urlPattern, target.url)
       }
     })
@@ -155,23 +154,28 @@ export default function Library() {
 
       {scripts.length === 0 ? (
         <EmptyState
-          icon={<LayoutTemplate />}
+          icon={<Inbox />}
           title="No scripts yet"
           actions={
             <>
-              <Button variant="primary" onClick={() => nav.go({kind: 'tab', tab: 'templates'})}>
-                <LayoutTemplate aria-hidden="true" />
-                Browse templates
+              <Button
+                variant="primary"
+                onClick={async () => {
+                  const n = await addSamples()
+                  toast('ok', n === 1 ? 'Added 1 sample script.' : `Added ${n} sample scripts.`)
+                }}
+              >
+                <FlaskConical aria-hidden="true" />
+                Add sample scripts
               </Button>
-              <Button onClick={create}>
-                <Plus aria-hidden="true" />
-                Create script
+              <Button onClick={() => nav.go({kind: 'import'})}>
+                <Download aria-hidden="true" />
+                Import from a link
               </Button>
             </>
           }
         >
-          Start from a ready-made template for Buku Tanah, Persil, Surat Ukur or Data Elektronik. No account needed. Templates install here, and nothing runs until you press
-          Run.
+          Add the two sample scripts to try LandCat safely, import scripts your office shares, or create your own. Nothing runs until you press Run.
         </EmptyState>
       ) : (
         <>

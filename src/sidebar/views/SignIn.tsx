@@ -64,7 +64,7 @@ export default function SignIn({next}: {next?: 'create'}) {
           Your private scripts follow you to any browser you sign in to.
         </Value>
         <Value icon={<FolderLock />} title="Manage private automations">
-          Keep your own scripts separate from shared templates.
+          Keep your own scripts separate from shared ones.
         </Value>
       </ul>
 
@@ -100,7 +100,7 @@ export default function SignIn({next}: {next?: 'create'}) {
         </Notice>
       )}
 
-      <p className="m-0 text-center text-[12px] text-muted">Templates and your installed scripts work without an account.</p>
+      <p className="m-0 text-center text-[12px] text-muted">Your installed scripts work without an account.</p>
     </section>
   )
 }

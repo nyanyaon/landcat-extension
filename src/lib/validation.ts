@@ -98,6 +98,7 @@ function str(v: unknown, max: number): string {
 export function normalizeSource(input: unknown): ScriptSource {
   if (!input || typeof input !== 'object') return {kind: 'local'}
   const v = input as Record<string, unknown>
+  if (v.kind === 'sample') return {kind: 'sample'}
   if (v.kind === 'template' && typeof v.templateId === 'string') {
     return {kind: 'template', templateId: v.templateId, templateVersion: clampInt(v.templateVersion, 1, 1_000_000, 1)}
   }

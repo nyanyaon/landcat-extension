@@ -1,6 +1,5 @@
 import React, {useMemo} from 'react'
 import {ChevronRight, Copy, FlaskConical, History as HistoryIcon, Pencil, Play, Star, Trash2} from 'lucide-react'
-import {getTemplate, templateUpdates} from '../../lib/templates'
 import {attentionReasons, patternSite, scriptSafety} from '../../lib/safety'
 import {deleteScript, patchScripts, saveScript} from '../../lib/storage'
 import {matchesUrlPattern} from '../../lib/url-match'
@@ -27,7 +26,6 @@ export default function ScriptDetail({id}: {id: string}) {
 
   const s = scripts.find((x) => x.id === id)
   const runs = useMemo(() => history.filter((r) => r.scriptId === id).slice(0, 5), [history, id])
-  const hasUpdate = useMemo(() => templateUpdates(scripts).some((u) => u.script.id === id), [scripts, id])
 
   if (!loaded) return <div className="h-40 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />
   if (!s)
@@ -39,9 +37,8 @@ export default function ScriptDetail({id}: {id: string}) {
     )
 
   const safety = scriptSafety(s)
-  const reasons = attentionReasons(s, {safety, hasUpdate, lastRun: runs[0]}).filter((r) => r.id !== 'changes')
-  const here = !!target && !!s.urlPattern && matchesUrlPattern(s.urlPattern, target.url)
-  const template = s.source.kind === 'template' ? getTemplate(s.source.templateId) : undefined
+  const reasons = attentionReasons(s, {safety, lastRun: runs[0]}).filter((r) => r.id !== 'changes')
+  const here = !!target && (!s.urlPattern || matchesUrlPattern(s.urlPattern, target.url))
 
   async function onDelete() {
     if (!s) return
@@ -93,7 +90,7 @@ export default function ScriptDetail({id}: {id: string}) {
         <h2 id="sd-title" className="m-0 text-[19px] leading-tight font-semibold tracking-[-0.02em] text-balance">
           {s.name}
         </h2>
-        <p className="m-0 text-[13.5px] leading-relaxed text-muted">{s.description.trim() || template?.description || 'No description.'}</p>
+        <p className="m-0 text-[13.5px] leading-relaxed text-muted">{s.description.trim() || 'No description.'}</p>
       </div>
 
       {safety === 'changes' ? (
@@ -134,11 +131,6 @@ export default function ScriptDetail({id}: {id: string}) {
             <li key={r.id} className="flex items-center gap-2">
               <span aria-hidden="true" className={`size-1.5 rounded-full ${r.id === 'failed' || r.id === 'unsigned' ? 'bg-err' : 'bg-faint'}`} />
               {r.text}
-              {r.id === 'update' && (
-                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => nav.go({kind: 'tab', tab: 'templates'})}>
-                  Review update
-                </Button>
-              )}
             </li>
           ))}
         </ul>
@@ -153,8 +145,10 @@ export default function ScriptDetail({id}: {id: string}) {
             {
               label: 'Source',
               value:
-                s.source.kind === 'template' ? (
-                  `Template, version ${s.source.templateVersion}`
+                s.source.kind === 'sample' ? (
+                  'Sample included with LandCat'
+                ) : s.source.kind === 'template' ? (
+                  `Built-in template, version ${s.source.templateVersion}`
                 ) : s.source.kind === 'remote' ? (
                   <span className="flex flex-wrap items-center gap-1.5">
                     <TrustBadge trust={s.source.trust} />

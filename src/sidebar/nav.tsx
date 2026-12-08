@@ -3,7 +3,7 @@ import type {ImportCandidate} from '../lib/import-scripts'
 import type {BundlePreview} from '../lib/bundle'
 import {LandCatError} from '../lib/errors'
 import type {DraftCode} from '../lib/messages'
-import {codeSafety, scriptSafety} from '../lib/safety'
+import {codeSafety} from '../lib/safety'
 import type {Script, ScriptDraft, ScriptSource} from '../lib/types'
 import {useHistory} from '../ui/hooks'
 import type {TargetTab} from '../ui/hooks'
@@ -11,7 +11,7 @@ import {preflight, requestHostAccess, startRun} from '../ui/run-client'
 import {useToast} from '../ui/Toast'
 import {usePermit} from './components/RunPermit'
 
-export type Tab = 'library' | 'templates' | 'history' | 'settings'
+export type Tab = 'library' | 'history' | 'settings'
 
 export type Route =
   | {kind: 'tab'; tab: Tab}
@@ -71,7 +71,7 @@ export function useRunAction() {
         toast('err', check.blocked ?? 'No target tab.')
         return null
       }
-      const safety = script.source ? scriptSafety({code: script.code, source: script.source}) : codeSafety(script.code)
+      const safety = codeSafety(script.code)
       let dryRun = !!opts.dryRun
       if (check.warnings.length > 0 || (safety === 'changes' && !dryRun)) {
         const choice = await permit({

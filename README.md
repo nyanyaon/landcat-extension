@@ -6,33 +6,26 @@ Built with Extension.js, React 18, TypeScript, Tailwind CSS v4 and lucide-react.
 
 ## Surfaces
 
-- **Side panel** — the manager: script library (search, filters, tags, favorites, bulk actions), editor, run view with cancel, run history, templates/onboarding, import review, settings.
+- **Side panel** — the manager: script library (search, filters, tags, favorites, bulk actions), editor, run view with cancel, run history, onboarding, import review, settings.
 - **Toolbar popup** — quick launcher for the current tab, with dry run and an inline destination check.
 - **Page panel** — a floating panel on `*.atrbpn.go.id` pages only, shown only when at least one enabled script matches the page (or an auto-run waits for confirmation). Nothing is injected into other sites.
 
 ## First run
 
-A fresh install has **no scripts**. The side panel opens on a welcome screen that:
+A fresh install puts two **sample scripts** in the library (`src/lib/samples.ts`), then opens the side panel on a welcome screen that:
 
 1. shows which tab is the current target;
-2. installs and runs a safe, read-only **Page info** test script on the current page;
-3. points to the curated templates.
+2. runs the read-only **Page check (safe test)** sample on the current page;
+3. leads to the Scripts page.
 
-### Templates
-
-`src/lib/templates.ts` ships 2 starter templates and 11 BPN templates converted from the console snippets in `example-script/`:
-
-| Group | Template | Changes server data |
+| Sample | What it does | Changes data |
 | --- | --- | --- |
-| Starter | Page info (safe test), Extract first table | no |
-| Buku Tanah | Extract & download rows | no |
-| Buku Tanah | Buka Validasi all, Mutakhirkan Wilayah all | **yes** |
-| Data Elektronik | Download DataSERTEL / DataSUEL per Desa | no |
-| Persil | Validasi all, Buka Validasi all, Mutakhirkan Wilayah (tanpa buka) | **yes** |
-| Surat Ukur | Validasi all, Buka Validasi all | **yes** |
-| Surat Ukur | Extract & download rows | no |
+| Page check (safe test) | Reads title, path, headings and the number of tables | no |
+| Outline tables (change demo) | Outlines each table on the page, in the browser only, through `LandCat.mutate`, so **Dry run** only reports it | demo (page only) |
 
-Upgrade policy: templates are installed only when you choose them. Each has a stable `id` and integer `version`, recorded on the installed script. When a newer version ships, the library shows **Update available**; updating shows a diff, keeps the previous code as a restore point and never changes auto-run settings. Every server-changing template wraps its requests in `LandCat.mutate`, so **Dry run** only reports what it would do.
+Samples are seeded once, and only into an empty library: deleting them keeps them deleted, and upgrades never touch an existing library. The empty Scripts page offers **Add sample scripts** to put them back.
+
+LandCat no longer ships built-in templates (removed after 3.2.0). Scripts installed from templates in earlier versions keep working as ordinary scripts. Share scripts through import links or catalogs instead.
 
 ## Running scripts
 
@@ -154,7 +147,7 @@ src/
   background/run-manager.ts  tab validation, entitlement authorize/settle, timeout, cancel, history
   background/autorun.ts    opt-in auto-run queue
   lib/                     executor, storage + migrations, validation, history, settings,
-                           entitlement/, import-scripts, catalog, bundle, templates, url-match, errors, diagnostics
+                           entitlement/, import-scripts, catalog, bundle, samples, url-match, errors, diagnostics
   ui/                      shared components (Button, Field, Dialog, Toast, badges), hooks, run client
   sidebar/                 manager app and views
   popup/                   toolbar popup
@@ -162,7 +155,7 @@ src/
 tests/unit/                Vitest
 tests/e2e/                 Playwright against dist/chrome
 tools/mint-dev-code.mjs    dev-credit code generator
-example-script/            original BPN console snippets (template source material)
+example-script/            original BPN console snippets (reference material)
 ```
 
 ## License

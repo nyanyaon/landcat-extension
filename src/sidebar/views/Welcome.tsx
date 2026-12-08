@@ -1,29 +1,32 @@
 import React from 'react'
-import {Crosshair, HardDrive, LayoutTemplate, Play, ShieldCheck, Tag} from 'lucide-react'
+import {Crosshair, HardDrive, ListChecks, Play, ShieldCheck, Tag} from 'lucide-react'
 import {updateSettings} from '../../lib/settings'
-import {getTemplate, installTemplate} from '../../lib/templates'
+import {addSamples, SAMPLES} from '../../lib/samples'
+import {getAllScripts} from '../../lib/storage'
 import {SafetyTag} from '../../ui/badges'
-import Button, {TextButton} from '../../ui/Button'
-import {useScripts} from '../../ui/hooks'
+import Button from '../../ui/Button'
 import {useToast} from '../../ui/Toast'
 import {useNav, useRunAction, useTarget} from '../nav'
 
-/** First-run screen. Nothing is installed until the person chooses. */
+/** First-run screen. Two sample scripts are already in the library to try. */
 export default function Welcome() {
   const run = useRunAction()
   const nav = useNav()
   const toast = useToast()
   const target = useTarget()
-  const {value: scripts} = useScripts()
-  const starter = getTemplate('starter-page-info')!
-  const installedStarter = scripts.find((s) => s.source.kind === 'template' && s.source.templateId === starter.id)
 
   const complete = () => updateSettings({onboardingCompleted: true})
 
   async function tryStarter() {
     try {
-      const s = installedStarter ?? (await installTemplate(starter))
+      const find = async () => (await getAllScripts()).find((x) => x.source.kind === 'sample' && x.name === SAMPLES[0].name)
+      let s = await find()
+      if (!s) {
+        await addSamples()
+        s = await find()
+      }
       await complete()
+      if (!s) return
       await run(s)
     } catch (err) {
       toast('err', err instanceof Error ? err.message : String(err))
@@ -55,7 +58,7 @@ export default function Welcome() {
           Scripts that make changes ask you first, and you can dry run them to preview.
         </Point>
         <Point icon={<HardDrive />} title="Everything stays in this browser">
-          No account needed to use templates and run scripts. Sign in only to create your own.
+          No account needed to run scripts. Sign in only to create your own.
         </Point>
       </ul>
 
@@ -73,24 +76,12 @@ export default function Welcome() {
           className="mt-2"
           onClick={async () => {
             await complete()
-            nav.go({kind: 'tab', tab: 'templates'})
-          }}
-        >
-          <LayoutTemplate aria-hidden="true" />
-          Browse templates
-        </Button>
-      </div>
-
-      <div className="flex justify-center">
-        <TextButton
-          className="text-[13px] text-muted no-underline hover:text-fg"
-          onClick={async () => {
-            await complete()
             nav.go({kind: 'tab', tab: 'library'})
           }}
         >
-          Skip — go to my scripts
-        </TextButton>
+          <ListChecks aria-hidden="true" />
+          Go to my scripts
+        </Button>
       </div>
     </section>
   )

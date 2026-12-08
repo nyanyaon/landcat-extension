@@ -41,7 +41,7 @@ export default function RestorePoints({script}: {script: Script}) {
       {points === null ? (
         <div className="h-16 animate-pulse rounded-xl border border-border bg-surface" aria-busy="true" />
       ) : points.length === 0 ? (
-        <p className="m-0 text-[12px] text-muted">No earlier versions. Versions are saved before updates from templates, imports and catalogs.</p>
+        <p className="m-0 text-[12px] text-muted">No earlier versions. Versions are saved before updates from imports and catalogs.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {points.map((p) => {

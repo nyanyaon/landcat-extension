@@ -41,10 +41,10 @@ System UI stack (`--font-sans`) and system mono for code, paths and logs only. B
 
 ## Patterns
 
-- **Shell**: header (logo, account chip or "Sign in"), then the *Acting on* target band (always visible), then underline tabs: Scripts, Templates, History, Settings.
+- **Shell**: header (logo, account chip or "Sign in"), then the *Acting on* target band (always visible), then underline tabs: Scripts, History, Settings.
 - **Lists** are one ruled sheet, not separate cards. A row has the name (button opens detail), purpose, tag, site and a solid Run at the right.
 - **Run permit** (`sidebar/components/RunPermit.tsx`): opens for runs that change data or have a pattern warning. Run and change data stays disabled until "I understand this will change records on {host}" is checked, and "Dry run first" is always offered.
-- **Login gate** (`sidebar/components/CreateGate.tsx`): `useCreateScript().create()` / `requireAccount()` gate creating and duplicating scripts. Templates, installs, imports and runs are never gated.
+- **Login gate** (`sidebar/components/CreateGate.tsx`): `useCreateScript().create()` / `requireAccount()` gate creating and duplicating scripts. Sample scripts, imports and runs are never gated. The gate's secondary action is "Continue without an account" (back to Scripts).
 - **Wizard**: 5 steps. The script can only be saved turned on after a successful dry run.
 - **Disclosure over density**: raw logs, error text, code and administrator settings sit behind a disclosure.
 

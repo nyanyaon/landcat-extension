@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Primary: non-technical ATR/BPN land-office staff (clerks) who run automation scripts someone else prepared — usually curated templates — on the ATR/BPN web applications (Buku Tanah, Persil, Surat Ukur, Data Elektronik) while doing their daily record work. They work in a browser with the LandCat side panel docked beside the live government site.
+Primary: non-technical ATR/BPN land-office staff (clerks) who run automation scripts someone else prepared — usually shared through import links or catalogs — on the ATR/BPN web applications (Buku Tanah, Persil, Surat Ukur, Data Elektronik) while doing their daily record work. They work in a browser with the LandCat side panel docked beside the live government site.
 
 Secondary: a small number of power users who write or adapt scripts themselves.
 
@@ -18,7 +18,7 @@ LandCat (Land Administrator Catalyst) is a local-first browser extension that le
 
 ## Positioning
 
-Safety-first automation on live government records: every run is bound to one named tab, scripts that change server data are marked and can be dry-run first, nothing installs without review, and everything stays in the browser. The core utility (templates, local scripts, running, history) works without an account; sign-in gates only creating your own scripts and cloud capabilities (sync of private scripts).
+Safety-first automation on live government records: every run is bound to one named tab, scripts that change server data are marked and can be dry-run first, nothing installs without review, and everything stays in the browser. The core utility (sample and installed scripts, running, history) works without an account; sign-in gates only creating your own scripts and cloud capabilities (sync of private scripts).
 
 ## Operating Context
 
@@ -30,7 +30,7 @@ Safety-first automation on live government records: every run is bound to one na
 ## Capabilities and Constraints
 
 - Stack: Extension.js, React 18, TypeScript, Tailwind CSS v4, lucide-react. Chromium MV3 + Firefox MV2 (128+).
-- Templates are versioned, installed only on request, and flagged `mutates` when they change server data. Dry run turns `LandCat.mutate`, clicks, and submits into reports.
+- No built-in templates. A fresh install gets two sample scripts (one read-only, one change demo), seeded once into an empty library. Whether a script changes data is inferred from its code. Dry run turns `LandCat.mutate`, clicks, and submits into reports.
 - Import from URL / catalog with review screen and trust labels (Signed, Trusted origin, Unsigned, Local dev); JSON library export/import; restore points; auto-run (off by default, specific pattern + confirmation).
 - Entitlement providers: free (default), dev-credits (development only), remote.
 - Authentication: not yet backed by a server. Built as an `AuthProvider` interface with a local development stub (fake Google / email sign-in, clearly labelled); a real backend plugs in later. Undecided: which identity backend, what cloud sync stores.
@@ -44,7 +44,7 @@ Safety-first automation on live government records: every run is bound to one na
 
 ## Evidence on Hand
 
-- Real templates and their code: `src/lib/templates.ts`, sourced from console snippets in `example-script/`.
+- Sample scripts: `src/lib/samples.ts`. Original BPN console snippets: `example-script/`.
 - No user research, testimonials, usage numbers, or customer claims exist; do not fabricate any.
 
 ## Product Principles

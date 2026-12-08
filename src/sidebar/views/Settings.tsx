@@ -246,7 +246,7 @@ function AccountPanel() {
       ) : (
         <div className="flex flex-col gap-2.5">
           <p className="m-0 text-[13px] leading-relaxed text-muted">
-            You’re using LandCat without an account. Templates and installed scripts work fully. Sign in to create your own scripts and sync them across devices.
+            You’re using LandCat without an account. Installed scripts work fully. Sign in to create your own scripts and sync them across devices.
           </p>
           <Button variant="primary" className="self-start" onClick={() => nav.go({kind: 'signin'})}>
             Sign in

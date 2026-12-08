@@ -1,7 +1,7 @@
 // Optional account.
 //
 // Product rule: an account gates only creating your own scripts and cloud
-// capabilities (syncing private scripts). Templates, installed and imported
+// capabilities (syncing private scripts). Installed and imported
 // scripts, running, history and settings work without one.
 //
 // There is no identity backend yet. `AuthProvider` is the seam a real one

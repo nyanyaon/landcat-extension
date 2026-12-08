@@ -1,9 +1,9 @@
 // Login gates custom-script creation, not the core utility. Every "Create
 // script" / "Duplicate" entry point calls `useCreateScript()`; signed-out
-// people get a light modal that offers sign-in or the templates instead.
+// people get a light modal that offers sign-in or their existing scripts.
 
 import React, {createContext, useCallback, useContext, useRef, useState} from 'react'
-import {FilePlus2, LayoutTemplate} from 'lucide-react'
+import {FilePlus2, ListChecks} from 'lucide-react'
 import Button from '../../ui/Button'
 import {Modal} from '../../ui/Dialog'
 import {useAccount} from '../../ui/hooks'
@@ -65,13 +65,13 @@ export function CreateGateProvider({children}: {children: React.ReactNode}) {
               size="lg"
               onClick={() => {
                 setOpen(false)
-                nav.go({kind: 'tab', tab: 'templates'})
+                nav.go({kind: 'tab', tab: 'library'})
               }}
             >
-              <LayoutTemplate aria-hidden="true" />
-              Continue with templates
+              <ListChecks aria-hidden="true" />
+              Continue without an account
             </Button>
-            <p className="m-0 pt-1 text-center text-[12px] text-muted">Templates can be used without an account.</p>
+            <p className="m-0 pt-1 text-center text-[12px] text-muted">Running, importing and the sample scripts work without an account.</p>
           </>
         }
       />
