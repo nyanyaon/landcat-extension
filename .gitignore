@@ -33,3 +33,6 @@ extension-env.d.ts
 # test output
 test-results
 playwright-report
+
+# Impeccable design-review artifacts
+.impeccable/

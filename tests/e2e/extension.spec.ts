@@ -4,7 +4,8 @@ test('fresh install: truthful onboarding, no silent seeding, no page injection',
   await expect(panel.getByRole('heading', {name: 'Welcome to LandCat'})).toBeVisible()
   const scripts = await panel.evaluate(async () => (await chrome.storage.local.get('landcat_scripts')).landcat_scripts ?? [])
   expect(scripts).toHaveLength(0)
-  await expect(panel.getByText('Free', {exact: true})).toBeVisible()
+  // No account is needed for the core utility: the header offers sign-in, nothing forces it.
+  await expect(panel.getByRole('button', {name: 'Sign in', exact: true})).toBeVisible()
 
   // ATR/BPN page with no scripts: the content script injects nothing.
   const bpn = await context.newPage()
@@ -20,6 +21,7 @@ test('fresh install: truthful onboarding, no silent seeding, no page injection',
 })
 
 test('install template from UI, run from page panel, bound to that tab, history recorded', async ({panel, context, server}) => {
+  await panel.getByRole('button', {name: 'Browse templates'}).click()
   await panel.getByRole('button', {name: 'Install Surat Ukur — Extract & download rows'}).click()
   await expect(panel.getByText('Installed “Surat Ukur — Extract & download rows”.')).toBeVisible()
 
@@ -131,8 +133,9 @@ test('auto-run: off by default, runs when opted in, asks in the page when confir
 })
 
 test('remote import requires review and labels the source', async ({panel, server}) => {
-  await panel.getByRole('button', {name: 'Done — go to my scripts'}).click()
-  await panel.getByRole('button', {name: 'Import', exact: true}).first().click()
+  await panel.getByRole('button', {name: 'Skip — go to my scripts'}).click()
+  await panel.getByRole('button', {name: 'More library actions'}).click()
+  await panel.getByRole('menuitem', {name: 'Import from a link'}).click()
   // A source without CORS: the user is offered an explicit access grant, nothing is fetched or saved.
   await panel.getByLabel('Script or list URL').fill(server.local('/nocors.json'))
   await panel.getByRole('button', {name: 'Fetch and review'}).click()
@@ -150,4 +153,35 @@ test('remote import requires review and labels the source', async ({panel, serve
   const [s] = await panel.evaluate(async () => (await chrome.storage.local.get('landcat_scripts')).landcat_scripts)
   expect(s.source).toMatchObject({kind: 'remote', trust: 'local-dev', publisher: 'E2E Publisher', version: '1.0.0'})
   expect(s.contentHash).toMatch(/^[0-9a-f]{64}$/)
+})
+
+test('creating a script needs an account; templates do not', async ({panel}) => {
+  await panel.getByRole('button', {name: 'Skip — go to my scripts'}).click()
+  await panel.getByRole('button', {name: 'Create script'}).first().click()
+  await expect(panel.getByRole('heading', {name: 'Create your own automation'})).toBeVisible()
+  await expect(panel.getByText('Templates can be used without an account.')).toBeVisible()
+  await panel.getByRole('button', {name: 'Sign in to create'}).click()
+  await panel.getByLabel('Email').fill('clerk@example.org')
+  await panel.getByRole('button', {name: 'Continue with email'}).click()
+  await expect(panel.getByRole('heading', {name: 'Name your script'})).toBeVisible()
+  const account = await panel.evaluate(async () => (await chrome.storage.local.get('landcat_account')).landcat_account)
+  expect(account).toMatchObject({email: 'clerk@example.org', method: 'email'})
+})
+
+test('a script that changes data needs an explicit acknowledgement before it runs', async ({panel, context, server}) => {
+  await seedScript(panel, {id: 'mut', name: 'Validate all', urlPattern: '*://dokumen.atrbpn.go.id/*', code: "await LandCat.mutate('x', () => 1); return 1"})
+  await panel.evaluate(async () => {
+    const r = await chrome.storage.local.get('landcat_settings')
+    await chrome.storage.local.set({landcat_settings: {...(r.landcat_settings ?? {}), onboardingCompleted: true}})
+  })
+  const bpn = await context.newPage()
+  await bpn.goto(server.atr('/DokumenPengukuran/SuratUkur'))
+  await panel.reload()
+  await panel.getByRole('button', {name: 'Run Validate all'}).click()
+  const runBtn = panel.getByRole('button', {name: 'Run and change data'})
+  await expect(runBtn).toBeDisabled()
+  await panel.getByLabel(/I understand this will change records/).check()
+  await expect(runBtn).toBeEnabled()
+  await panel.keyboard.press('Escape')
+  expect(await history(panel)).toHaveLength(0)
 })

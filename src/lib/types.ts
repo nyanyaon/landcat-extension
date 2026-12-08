@@ -126,6 +126,8 @@ export type PageRunResult =
       durationMs: number
     }
 
+export type ThemePreference = 'light' | 'dark' | 'system'
+
 export type Settings = {
   /** Default per-run timeout when a script does not set its own. */
   defaultTimeoutMs: number
@@ -140,6 +142,8 @@ export type Settings = {
   /** Number of run records kept locally. */
   historyLimit: number
   onboardingCompleted: boolean
+  /** Colour theme of the extension pages. Light is the default. */
+  theme: ThemePreference
   /** Configured catalog base URL; empty = no catalog. */
   catalogUrl: string
   /** Origins whose scripts are labelled "allowlisted" instead of "unsigned". */

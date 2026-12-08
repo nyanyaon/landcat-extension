@@ -1,11 +1,79 @@
-// Accessible confirmation dialog built on the native <dialog> element
-// (focus trap, Escape, inert background come from the browser). Replaces
-// window.confirm / window.alert. Used only where interruption is the point:
-// destructive actions and risky runs.
+// Dialogs built on the native <dialog> element (focus trap, Escape and inert
+// background come from the browser). Used only where interruption is the
+// point: destructive actions, sensitive runs and the sign-in gate.
 
 import React, {createContext, useCallback, useContext, useEffect, useId, useRef, useState} from 'react'
-import {AlertTriangle} from 'lucide-react'
-import Button from './Button'
+import {AlertTriangle, X} from 'lucide-react'
+import Button, {IconButton} from './Button'
+
+type ModalProps = {
+  open: boolean
+  onClose: () => void
+  title: React.ReactNode
+  /** Short supporting line under the title. */
+  description?: React.ReactNode
+  icon?: React.ReactNode
+  children?: React.ReactNode
+  footer?: React.ReactNode
+  /** Element to focus on open. Defaults to the first focusable element. */
+  initialFocus?: React.RefObject<HTMLElement | null>
+  width?: number
+  labelledBy?: string
+}
+
+/** Controlled modal sheet. Closes on Escape and on the close button. */
+export function Modal({open, onClose, title, description, icon, children, footer, initialFocus, width = 380}: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const descId = useId()
+
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) {
+      d.showModal()
+      initialFocus?.current?.focus()
+    }
+    if (!open && d.open) d.close()
+  }, [open, initialFocus])
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descId : undefined}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      style={{width: `min(calc(100vw - 24px), ${width}px)`}}
+      className="m-auto max-h-[calc(100vh-24px)] overflow-hidden rounded-2xl border border-border bg-surface p-0 text-fg shadow-[var(--shadow-dialog)] open:animate-rise"
+    >
+      {open && (
+        <div className="flex max-h-[calc(100vh-24px)] flex-col">
+          <div className="flex items-start gap-3 px-5 pt-5">
+            {icon}
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <h2 id={titleId} className="m-0 text-[16px] leading-snug font-semibold tracking-[-0.01em] text-balance">
+                {title}
+              </h2>
+              {description && (
+                <p id={descId} className="m-0 text-[13px] leading-relaxed text-muted">
+                  {description}
+                </p>
+              )}
+            </div>
+            <IconButton label="Close" size="sm" className="-mt-1 -mr-2" onClick={onClose}>
+              <X />
+            </IconButton>
+          </div>
+          {children && <div className="min-h-0 overflow-y-auto px-5 pt-4">{children}</div>}
+          {footer && <div className="flex flex-col gap-2 px-5 pt-5 pb-5">{footer}</div>}
+        </div>
+      )}
+    </dialog>
+  )
+}
 
 export type ConfirmOptions = {
   title: string
@@ -55,8 +123,7 @@ export function ConfirmProvider({children}: {children: React.ReactNode}) {
     setPending(null)
   }
 
-  const Icon = pending?.tone === 'danger' || pending?.tone === 'warn' ? AlertTriangle : null
-  const iconTint = pending?.tone === 'danger' ? 'text-danger' : 'text-warn'
+  const warn = pending?.tone === 'danger' || pending?.tone === 'warn'
 
   return (
     <ConfirmContext.Provider value={confirm}>
@@ -69,33 +136,39 @@ export function ConfirmProvider({children}: {children: React.ReactNode}) {
           e.preventDefault()
           finish(false)
         }}
-        className="m-auto w-[min(92vw,360px)] rounded-xl border border-border-strong bg-surface p-0 text-fg shadow-[0_18px_48px_rgb(0_0_0/0.55)]"
+        className="m-auto w-[min(calc(100vw-24px),360px)] rounded-2xl border border-border bg-surface p-0 text-fg shadow-[var(--shadow-dialog)] open:animate-rise"
       >
         {pending && (
           <form
             method="dialog"
-            className="flex flex-col gap-3 p-4"
+            className="flex flex-col gap-3 p-5"
             onSubmit={(e) => {
               e.preventDefault()
               finish(true)
             }}
           >
-            <div className="flex items-start gap-2">
-              {Icon && <Icon className={`mt-0.5 size-4 shrink-0 ${iconTint}`} aria-hidden="true" />}
-              <h2 id={titleId} className="m-0 text-sm leading-snug font-semibold">
+            <div className="flex items-start gap-2.5">
+              {warn && (
+                <span
+                  className={`mt-px grid size-7 shrink-0 place-items-center rounded-full ${pending.tone === 'danger' ? 'bg-err-soft text-err' : 'bg-change-soft text-change'}`}
+                >
+                  <AlertTriangle className="size-4" aria-hidden="true" />
+                </span>
+              )}
+              <h2 id={titleId} className="m-0 pt-1 text-[15px] leading-snug font-semibold text-balance">
                 {pending.title}
               </h2>
             </div>
             {pending.body && (
-              <div id={bodyId} className="text-[12px] leading-relaxed text-muted">
+              <div id={bodyId} className="text-[13px] leading-relaxed text-muted">
                 {pending.body}
               </div>
             )}
-            <div className="flex justify-end gap-1.5 pt-1">
+            <div className="flex justify-end gap-2 pt-2">
               <Button ref={cancelRef} onClick={() => finish(false)}>
                 {pending.cancelLabel ?? 'Cancel'}
               </Button>
-              <Button ref={confirmRef} type="submit" variant={pending.tone === 'danger' ? 'danger' : 'primary'}>
+              <Button ref={confirmRef} type="submit" variant={pending.tone === 'danger' ? 'danger' : pending.tone === 'warn' ? 'change' : 'primary'}>
                 {pending.confirmLabel}
               </Button>
             </div>

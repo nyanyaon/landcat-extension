@@ -24,16 +24,16 @@ export default function ImportReview({candidates, origin}: {candidates: ImportCa
   const anyUnsigned = candidates.some((c) => c.trust === 'unsigned')
 
   return (
-    <section aria-labelledby="rev-title" className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-0.5">
+    <section aria-labelledby="rev-title" className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" onClick={nav.back} aria-label="Back">
+        <Button variant="ghost" className="-ml-1.5 !w-8 !px-0" onClick={nav.back} aria-label="Back">
           <ArrowLeft className="size-3.5" />
         </Button>
-        <h2 id="rev-title" className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">
+        <h2 id="rev-title" className="m-0 min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em]">
           Review {candidates.length} script{candidates.length === 1 ? '' : 's'}
         </h2>
       </div>
-      <p className="m-0 text-[11px] break-all text-muted">Source: {origin}</p>
+      <p className="m-0 text-[12px] break-all text-muted">Source: {origin}</p>
 
       <div role="note" className="flex items-start gap-2 rounded-md border border-warn-border bg-surface px-2.5 py-2 text-[12px] leading-relaxed">
         <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />
@@ -79,14 +79,14 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-border bg-surface p-2.5">
+    <li className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="min-w-0 flex-1 text-[13px] font-semibold">{e.name}</span>
         <TrustBadge trust={c.trust} />
         <Badge tone={c.status === 'new' ? 'accent' : c.status === 'identical' ? 'neutral' : 'warn'}>{STATUS_LABEL[c.status]}</Badge>
       </div>
       {e.description && <p className="m-0 text-[12px] text-muted">{e.description}</p>}
-      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px]">
         <dt className="text-muted">Runs on</dt>
         <dd className={`m-0 font-mono break-all ${isBroadPattern(e.urlPattern) ? 'text-warn' : ''}`}>{describePattern(e.urlPattern)}</dd>
         <dt className="text-muted">Publisher</dt>
@@ -104,7 +104,7 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
       </dl>
 
       {c.problems.length > 0 && (
-        <ul className="m-0 list-disc pl-4 text-[11px] text-err" role="alert">
+        <ul className="m-0 list-disc pl-4 text-[12px] text-err" role="alert">
           {c.problems.map((p) => (
             <li key={p}>{p}</li>
           ))}
@@ -113,7 +113,7 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
 
       {diff && stats ? (
         <details open>
-          <summary className="cursor-pointer text-[11px] text-accent">
+          <summary className="cursor-pointer text-[12px] text-accent">
             Changes vs. your “{c.existing!.name}” (+{stats.added} / −{stats.removed})
           </summary>
           <div className="mt-1">
@@ -122,8 +122,8 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
         </details>
       ) : (
         <details open={c.status === 'new'}>
-          <summary className="cursor-pointer text-[11px] text-accent">Full code ({e.code.split('\n').length} lines)</summary>
-          <pre className="mt-1 max-h-64 overflow-auto rounded-md border border-border bg-surface-2 p-2 font-mono text-[11px] leading-[1.5] whitespace-pre">{e.code}</pre>
+          <summary className="cursor-pointer text-[12px] text-accent">Full code ({e.code.split('\n').length} lines)</summary>
+          <pre className="mt-1 max-h-64 overflow-auto rounded-xl border border-border bg-surface-2 p-2 font-mono text-[12px] leading-[1.5] whitespace-pre">{e.code}</pre>
         </details>
       )}
 

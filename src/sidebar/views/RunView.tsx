@@ -1,23 +1,46 @@
 import React, {useState} from 'react'
-import {ArrowLeft, Copy, FlaskConical, Play, Square} from 'lucide-react'
+import {Copy, FlaskConical, Play, Square} from 'lucide-react'
 import {describeError} from '../../lib/errors'
+import {scriptSafety} from '../../lib/safety'
 import type {RunRecord} from '../../lib/types'
-import {Badge, RunStatusBadge} from '../../ui/badges'
+import {StatusStamp} from '../../ui/badges'
 import Button from '../../ui/Button'
 import {formatDateTime, formatDuration, formatResult} from '../../ui/format'
 import {useHistory, useScripts} from '../../ui/hooks'
+import {Disclosure, Facts, Notice, ViewHeader} from '../../ui/kit'
 import {cancelRun} from '../../ui/run-client'
 import {useToast} from '../../ui/Toast'
 import {useNav, useRunAction} from '../nav'
 
-const preCls = 'm-0 max-h-[240px] overflow-auto rounded-md border border-border bg-surface-2 p-2 font-mono text-[11px] leading-[1.5] whitespace-pre-wrap break-words'
+const preCls = 'm-0 max-h-[260px] overflow-auto rounded-lg border border-border bg-bg p-2.5 font-mono text-[11.5px] leading-[1.55] whitespace-pre-wrap break-words'
 
 const TRIGGER: Record<RunRecord['trigger'], string> = {
   sidebar: 'Side panel',
-  popup: 'Toolbar popup',
+  popup: 'Toolbar button',
   page: 'Page panel',
-  auto: 'Auto-run',
-  'editor-test': 'Editor test'
+  auto: 'Ran automatically',
+  'editor-test': 'Test from the editor'
+}
+
+/** What to do next, per error code. Concise; the raw message stays in the details. */
+const ADVICE: Record<string, string> = {
+  RESTRICTED_PAGE: 'Open an ATR/BPN page or another normal website and run it there.',
+  TAB_GONE: 'Open the page again and run the script once more.',
+  TAB_CHANGED: 'Wait until the page has finished loading, then run again.',
+  PERMISSION_DENIED: 'Run again and choose Allow when the browser asks for access.',
+  SCRIPT_ERROR: 'Check that you’re on the right page and the list has loaded, then try again.',
+  TIMEOUT: 'Long batches may need more time. Raise the time limit in Settings → Script safety.',
+  PATTERN_MISMATCH: 'Open the page this script is made for.',
+  SCRIPT_DISABLED: 'Turn the script on in its options first.',
+  NO_ENTITLEMENT: 'Add runs in Settings → Account.',
+  INTERRUPTED: 'The browser stopped LandCat while it was running. Check the page, then run again.'
+}
+
+function headline(rec: RunRecord): {title: string; tone: 'safe' | 'err' | 'info'} {
+  if (rec.status === 'success') return {title: rec.dryRun ? 'Dry run finished. Nothing was changed.' : 'Finished successfully', tone: 'safe'}
+  if (rec.status === 'cancelled') return {title: 'You cancelled this run', tone: 'info'}
+  if (rec.status === 'skipped') return {title: 'Skipped', tone: 'info'}
+  return {title: describeError(rec.errorCode), tone: 'err'}
 }
 
 export default function RunView({runId, title}: {runId: string; title: string}) {
@@ -38,106 +61,116 @@ export default function RunView({runId, title}: {runId: string; title: string}) 
     setCancelling(false)
   }
 
+  const head = rec && !running ? headline(rec) : null
+  const changes = script ? scriptSafety(script) === 'changes' : false
+
   return (
-    <section aria-labelledby="run-title" className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-0.5">
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" onClick={nav.back} aria-label="Back">
-          <ArrowLeft className="size-3.5" />
-        </Button>
-        <h2 id="run-title" className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">
-          {rec?.scriptName || title || 'Run'}
-        </h2>
+    <section aria-labelledby="run-title" className="flex flex-col gap-4">
+      <ViewHeader id="run-title" title={rec?.scriptName || title || 'Run'} onBack={nav.back} />
+
+      <div className="flex flex-col gap-3" aria-live="polite">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusStamp status={rec?.status ?? 'running'} dryRun={rec?.dryRun} />
+          {rec?.dryRun && rec.status !== 'success' && <span className="text-[12px] font-medium text-accent">Dry run</span>}
+          <span className="text-[12px] text-muted">
+            {rec?.targetHost || ''}
+            {rec && rec.status !== 'running' ? ` · ${formatDuration(rec.durationMs)}` : ''}
+          </span>
+        </div>
+
+        {running ? (
+          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-4 shadow-[var(--shadow-sheet)]">
+            <div className="h-1 overflow-hidden rounded-full bg-surface-3">
+              <div className="h-full w-1/3 animate-[lc-indeterminate_1.4s_cubic-bezier(0.65,0,0.35,1)_infinite] rounded-full bg-accent-fill" />
+            </div>
+            <p className="m-0 text-[13px] text-muted">
+              {rec ? 'Running on the page. Keep the tab open; you can keep working in other tabs.' : 'Starting… checking the page and permissions.'}
+            </p>
+            <Button variant="danger" className="self-start" onClick={onCancel} disabled={cancelling || !rec}>
+              <Square className="fill-current" aria-hidden="true" />
+              {cancelling ? 'Stopping…' : 'Cancel run'}
+            </Button>
+          </div>
+        ) : (
+          head && (
+            <Notice tone={head.tone} title={head.title} role={head.tone === 'err' ? 'alert' : undefined}>
+              {head.tone === 'err' && (ADVICE[rec!.errorCode ?? ''] ?? 'Try again. If it keeps failing, copy the details below for whoever maintains the script.')}
+            </Notice>
+          )
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5" aria-live="polite">
-        {rec ? <RunStatusBadge status={rec.status} /> : <RunStatusBadge status="running" />}
-        {rec?.dryRun && (
-          <Badge tone="accent" icon={FlaskConical}>
-            Dry run
-          </Badge>
-        )}
-        {rec && rec.status !== 'running' && <span className="text-[11px] text-muted">{formatDuration(rec.durationMs)}</span>}
-        <div className="ml-auto flex gap-1">
-          {running ? (
-            <Button variant="danger" onClick={onCancel} disabled={cancelling}>
-              <Square className="size-3" aria-hidden="true" />
-              {cancelling ? 'Stopping…' : 'Cancel'}
+      {rec && rec.status === 'success' && (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <h3 className="m-0 text-[12px] font-semibold text-muted">Result{rec.resultTruncated ? ' (shortened)' : ''}</h3>
+            <Button size="sm" variant="ghost" onClick={() => navigator.clipboard.writeText(formatResult(rec.result)).then(() => toast('ok', 'Result copied.'))}>
+              <Copy aria-hidden="true" />
+              Copy
             </Button>
+          </div>
+          <pre className={preCls}>{formatResult(rec.result)}</pre>
+        </div>
+      )}
+
+      {!running && script && (
+        <div className="grid grid-cols-2 gap-2">
+          {changes || rec?.dryRun ? (
+            <>
+              <Button variant={rec?.dryRun && rec.status === 'success' ? 'secondary' : 'primary'} onClick={() => run(script, {dryRun: true})}>
+                <FlaskConical aria-hidden="true" />
+                Dry run again
+              </Button>
+              <Button variant={rec?.dryRun && rec.status === 'success' ? 'primary' : 'secondary'} onClick={() => run(script)}>
+                <Play className="fill-current" aria-hidden="true" />
+                {rec?.dryRun ? 'Run for real' : 'Run again'}
+              </Button>
+            </>
           ) : (
-            script && (
-              <>
-                <Button onClick={() => run(script, {dryRun: true})} title="Report intended changes only">
-                  <FlaskConical className="size-3.5" aria-hidden="true" />
-                  Dry run
-                </Button>
-                <Button variant="primary" onClick={() => run(script)}>
-                  <Play className="size-3.5" aria-hidden="true" />
-                  Run again
-                </Button>
-              </>
-            )
+            <>
+              <Button variant="primary" onClick={() => run(script)}>
+                <Play className="fill-current" aria-hidden="true" />
+                Run again
+              </Button>
+              <Button onClick={() => nav.go({kind: 'script', id: script.id})}>Script details</Button>
+            </>
           )}
         </div>
-      </div>
+      )}
 
-      {!rec ? (
-        <p className="m-0 text-[12px] text-muted">Starting… checking the target tab and permissions.</p>
-      ) : (
-        <>
-          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md border border-border bg-surface px-2.5 py-2 text-[11px]">
-            <dt className="text-muted">Target</dt>
-            <dd className="m-0 min-w-0 break-all">{rec.targetUrl || rec.targetHost || '—'}</dd>
-            <dt className="text-muted">Started</dt>
-            <dd className="m-0">{formatDateTime(rec.startedAt)}</dd>
-            <dt className="text-muted">From</dt>
-            <dd className="m-0">
-              {TRIGGER[rec.trigger]}
-              {rec.scriptRevision != null ? ` · revision ${rec.scriptRevision}` : ' · unsaved code'}
-            </dd>
-            <dt className="text-muted">Charged</dt>
-            <dd className="m-0">{rec.charged ? 'Yes — 1 run' : 'No'}</dd>
-          </dl>
-
+      {rec && (
+        <Disclosure summary="Technical details" hint={rec.logs.length ? `${rec.logs.length} log line${rec.logs.length === 1 ? '' : 's'}` : undefined}>
+          <Facts
+            items={[
+              {label: 'Page', value: <span className="break-all">{rec.targetUrl || rec.targetHost || '—'}</span>},
+              {label: 'Started', value: formatDateTime(rec.startedAt)},
+              {label: 'Started from', value: `${TRIGGER[rec.trigger]}${rec.scriptRevision != null ? ` · revision ${rec.scriptRevision}` : ' · unsaved code'}`},
+              {label: 'Counted', value: rec.charged ? 'Yes, 1 run' : 'No'}
+            ]}
+          />
           {rec.error && (
-            <div role="alert" className="flex flex-col gap-1 rounded-md border border-err-border bg-surface px-2.5 py-2">
-              <p className="m-0 text-[12px] font-medium text-err">{describeError(rec.errorCode)}</p>
-              <pre className="m-0 max-h-40 overflow-auto font-mono text-[11px] leading-[1.5] break-words whitespace-pre-wrap text-fg/85">{rec.error}</pre>
-            </div>
-          )}
-
-          {rec.status === 'success' && (
             <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <h3 className="m-0 text-[11px] font-medium text-muted">Result{rec.resultTruncated ? ' (truncated)' : ''}</h3>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => navigator.clipboard.writeText(formatResult(rec.result)).then(() => toast('ok', 'Result copied.'))}
-                >
-                  <Copy className="size-3" aria-hidden="true" />
-                  Copy
-                </Button>
-              </div>
-              <pre className={preCls}>{formatResult(rec.result)}</pre>
+              <h4 className="m-0 text-[12px] font-semibold text-muted">Error message{rec.errorCode ? ` (${rec.errorCode})` : ''}</h4>
+              <pre className={`${preCls} text-err`}>{rec.error}</pre>
             </div>
           )}
-
           <div className="flex flex-col gap-1">
-            <h3 className="m-0 text-[11px] font-medium text-muted">Logs ({rec.logs.length})</h3>
+            <h4 className="m-0 text-[12px] font-semibold text-muted">Log</h4>
             {rec.logs.length === 0 ? (
-              <p className="m-0 text-[11px] text-muted">{running ? 'Logs appear when the run finishes.' : 'The script did not log anything.'}</p>
+              <p className="m-0 text-[12px] text-muted">{running ? 'Log lines appear when the run finishes.' : 'The script didn’t log anything.'}</p>
             ) : (
               <ol className={`${preCls} list-none`}>
                 {rec.logs.map((l, i) => (
-                  <li key={i} className={l.level === 'warn' ? 'text-warn' : l.level === 'error' ? 'text-err' : ''}>
-                    <span className="text-muted">{new Date(l.at).toLocaleTimeString()} </span>
+                  <li key={i} className={l.level === 'error' ? 'text-err' : l.level === 'warn' ? 'font-semibold' : ''}>
+                    <span className="text-faint">{new Date(l.at).toLocaleTimeString()} </span>
+                    {l.level === 'warn' && <span className="sr-only">Warning: </span>}
                     {l.message}
                   </li>
                 ))}
               </ol>
             )}
           </div>
-        </>
+        </Disclosure>
       )}
     </section>
   )

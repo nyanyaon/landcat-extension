@@ -1,0 +1,234 @@
+import React, {useMemo} from 'react'
+import {ChevronRight, Copy, FlaskConical, History as HistoryIcon, Pencil, Play, Star, Trash2} from 'lucide-react'
+import {getTemplate, templateUpdates} from '../../lib/templates'
+import {attentionReasons, patternSite, scriptSafety} from '../../lib/safety'
+import {deleteScript, patchScripts, saveScript} from '../../lib/storage'
+import {matchesUrlPattern} from '../../lib/url-match'
+import {SafetyTag, StatusStamp, TrustBadge} from '../../ui/badges'
+import Button, {IconButton} from '../../ui/Button'
+import {useConfirm} from '../../ui/Dialog'
+import {Toggle} from '../../ui/Field'
+import {formatAgo, formatDuration} from '../../ui/format'
+import {useHistory, useScripts} from '../../ui/hooks'
+import {Disclosure, EmptyState, Facts, Menu, Notice, SectionTitle, ViewHeader} from '../../ui/kit'
+import {useToast} from '../../ui/Toast'
+import {useCreateScript} from '../components/CreateGate'
+import {useNav, useRunAction, useTarget} from '../nav'
+
+export default function ScriptDetail({id}: {id: string}) {
+  const {value: scripts, loaded} = useScripts()
+  const {value: history} = useHistory()
+  const nav = useNav()
+  const target = useTarget()
+  const run = useRunAction()
+  const confirm = useConfirm()
+  const toast = useToast()
+  const {requireAccount} = useCreateScript()
+
+  const s = scripts.find((x) => x.id === id)
+  const runs = useMemo(() => history.filter((r) => r.scriptId === id).slice(0, 5), [history, id])
+  const hasUpdate = useMemo(() => templateUpdates(scripts).some((u) => u.script.id === id), [scripts, id])
+
+  if (!loaded) return <div className="h-40 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />
+  if (!s)
+    return (
+      <div className="flex flex-col gap-3">
+        <ViewHeader title="Script" onBack={nav.back} />
+        <EmptyState title="This script no longer exists">It may have been deleted in another window.</EmptyState>
+      </div>
+    )
+
+  const safety = scriptSafety(s)
+  const reasons = attentionReasons(s, {safety, hasUpdate, lastRun: runs[0]}).filter((r) => r.id !== 'changes')
+  const here = !!target && !!s.urlPattern && matchesUrlPattern(s.urlPattern, target.url)
+  const template = s.source.kind === 'template' ? getTemplate(s.source.templateId) : undefined
+
+  async function onDelete() {
+    if (!s) return
+    const ok = await confirm({title: `Delete “${s.name}”?`, body: 'This can’t be undone. Export it first if you may need it again. Its run history is kept.', confirmLabel: 'Delete', tone: 'danger'})
+    if (!ok) return
+    await deleteScript(s.id)
+    toast('ok', `Deleted “${s.name}”.`)
+    nav.back()
+  }
+
+  function onDuplicate() {
+    requireAccount(async () => {
+      if (!s) return
+      const copy = await saveScript({
+        name: `${s.name} (copy)`.slice(0, 120),
+        description: s.description,
+        urlPattern: s.urlPattern,
+        code: s.code,
+        tags: s.tags,
+        timeoutMs: s.timeoutMs,
+        enabled: true,
+        autoRun: {enabled: false},
+        source: {kind: 'local'}
+      })
+      toast('ok', `Created “${copy.name}”.`)
+      nav.replace({kind: 'script', id: copy.id})
+    })
+  }
+
+  return (
+    <section aria-labelledby="sd-title" className="flex flex-col gap-5">
+      <ViewHeader title="" onBack={nav.back}>
+        <IconButton label={s.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={s.favorite} onClick={() => patchScripts([s.id], {favorite: !s.favorite})}>
+          <Star className={s.favorite ? 'fill-current text-fg' : ''} />
+        </IconButton>
+        <Menu
+          label="More script actions"
+          items={[
+            {label: 'Duplicate', icon: <Copy />, onSelect: onDuplicate},
+            {label: 'Edit code and settings', icon: <Pencil />, onSelect: () => nav.go({kind: 'edit', draft: s})},
+            'sep',
+            {label: 'Delete', icon: <Trash2 />, tone: 'danger', onSelect: onDelete}
+          ]}
+        />
+      </ViewHeader>
+
+      <div className="-mt-3 flex flex-col items-start gap-2">
+        <SafetyTag safety={safety} />
+        <h2 id="sd-title" className="m-0 text-[19px] leading-tight font-semibold tracking-[-0.02em] text-balance">
+          {s.name}
+        </h2>
+        <p className="m-0 text-[13.5px] leading-relaxed text-muted">{s.description.trim() || template?.description || 'No description.'}</p>
+      </div>
+
+      {safety === 'changes' ? (
+        <Notice tone="change" title="This script changes website data">
+          It can validate, update or submit records on the site with your logged-in session. You’ll be asked to confirm each run. Try a dry run first to see what would change.
+        </Notice>
+      ) : (
+        <Notice tone="safe" title="Read-only">
+          It only reads the page. Website data stays as it is.
+        </Notice>
+      )}
+
+      <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="primary" size="lg" onClick={() => run(s)} disabled={!s.enabled} aria-label={`Run ${s.name}`}>
+            <Play className="fill-current" aria-hidden="true" />
+            Run
+          </Button>
+          <Button size="lg" onClick={() => run(s, {dryRun: true})} disabled={!s.enabled}>
+            <FlaskConical aria-hidden="true" />
+            Dry run
+          </Button>
+        </div>
+        <p className="m-0 text-[12px] text-muted">
+          {!s.enabled
+            ? 'This script is turned off. Turn it on below to run it.'
+            : here
+              ? `Runs on ${target?.host}, the page you have open.`
+              : target?.host
+                ? `The page you have open (${target.host}) is not where this script belongs. You’ll be asked before it runs.`
+                : 'Open the page where this script belongs.'}
+        </p>
+      </div>
+
+      {reasons.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+          {reasons.map((r) => (
+            <li key={r.id} className="flex items-center gap-2">
+              <span aria-hidden="true" className={`size-1.5 rounded-full ${r.id === 'failed' || r.id === 'unsigned' ? 'bg-err' : 'bg-faint'}`} />
+              {r.text}
+              {r.id === 'update' && (
+                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => nav.go({kind: 'tab', tab: 'templates'})}>
+                  Review update
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-col gap-1">
+        <SectionTitle>Where it runs</SectionTitle>
+        <Facts
+          items={[
+            {label: 'Website', value: patternSite(s.urlPattern)},
+            {label: 'Pages', value: <code className="break-all text-[12px] text-muted">{s.urlPattern || 'Any page you run it on'}</code>},
+            {
+              label: 'Source',
+              value:
+                s.source.kind === 'template' ? (
+                  `Template, version ${s.source.templateVersion}`
+                ) : s.source.kind === 'remote' ? (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <TrustBadge trust={s.source.trust} />
+                    <span className="break-all text-muted">{s.source.publisher || new URL(s.source.url).host}</span>
+                  </span>
+                ) : (
+                  'Created in this browser'
+                )
+            }
+          ]}
+        />
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <SectionTitle
+          action={
+            runs.length > 0 && (
+              <button type="button" className="cursor-pointer text-[12px] font-medium text-accent hover:underline" onClick={() => nav.go({kind: 'tab', tab: 'history'})}>
+                All history
+              </button>
+            )
+          }
+        >
+          Recent runs
+        </SectionTitle>
+        {runs.length === 0 ? (
+          <p className="m-0 py-2 text-[13px] text-muted">Not run yet.</p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col p-0">
+            {runs.map((r) => (
+              <li key={r.id} className="border-t border-border first:border-t-0">
+                <button
+                  type="button"
+                  onClick={() => nav.go({kind: 'record', id: r.id})}
+                  className="-mx-2 flex h-10 w-[calc(100%+16px)] cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-[13px] hover:bg-surface-2"
+                >
+                  <StatusStamp status={r.status} dryRun={r.dryRun} fixed />
+                  <span className="min-w-0 flex-1 truncate text-muted">{r.targetHost || '—'}</span>
+                  <span className="shrink-0 text-[12px] text-muted">{formatAgo(r.startedAt)}</span>
+                  <span className="sr-only">, took {formatDuration(r.durationMs)}</span>
+                  <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <Disclosure summary="Options" hint={s.autoRun.enabled ? 'Auto-run on' : undefined}>
+        <Toggle
+          label="Turned on"
+          description="Scripts that are off stay in your library but can’t run and never run automatically."
+          checked={s.enabled}
+          onChange={(v) => patchScripts([s.id], v ? {enabled: true} : {enabled: false})}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => nav.go({kind: 'edit', draft: s})}>
+            <Pencil aria-hidden="true" />
+            Edit code and settings
+          </Button>
+          <Button size="sm" onClick={onDuplicate}>
+            <Copy aria-hidden="true" />
+            Duplicate
+          </Button>
+          <Button size="sm" onClick={() => nav.go({kind: 'restore', script: s})}>
+            <HistoryIcon aria-hidden="true" />
+            Earlier versions
+          </Button>
+          <Button size="sm" variant="danger" onClick={onDelete}>
+            <Trash2 aria-hidden="true" />
+            Delete
+          </Button>
+        </div>
+      </Disclosure>
+    </section>
+  )
+}

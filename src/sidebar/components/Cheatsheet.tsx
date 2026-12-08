@@ -47,7 +47,7 @@ const ENTRIES: {label: string; lines: string[]}[] = [
 
 export default function Cheatsheet() {
   return (
-    <details className="group rounded-md border border-border bg-surface p-2 text-xs open:pb-3">
+    <details className="group rounded-xl border border-border bg-surface px-3 py-2.5 text-[12px] open:pb-3">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium text-muted marker:hidden">
         <BookOpen className="size-3.5" aria-hidden="true" />
         Helper reference
@@ -56,8 +56,8 @@ export default function Cheatsheet() {
       <div className="mt-2 flex flex-col gap-2">
         {ENTRIES.map((group) => (
           <div key={group.label}>
-            <h4 className="m-0 mb-0.5 text-[11px] font-medium text-fg/70">{group.label}</h4>
-            <ul className="m-0 list-none p-0 font-mono text-[11px] leading-[1.6] text-muted">
+            <h4 className="m-0 mb-0.5 text-[11.5px] font-medium text-fg/70">{group.label}</h4>
+            <ul className="m-0 list-none p-0 font-mono text-[11.5px] leading-[1.6] text-muted">
               {group.lines.map((line) => (
                 <li key={line}>{line}</li>
               ))}

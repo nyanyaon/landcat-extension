@@ -1,25 +1,26 @@
 import React, {useMemo, useRef, useState} from 'react'
-import {Download, FileUp, LayoutTemplate, Pencil, Play, Plus, Power, PowerOff, Search, Star, Trash2, Upload, Zap} from 'lucide-react'
+import {CheckSquare, Download, FileUp, LayoutTemplate, Play, Plus, Power, PowerOff, Search, Star, Trash2, Upload, X} from 'lucide-react'
 import {parseBundle} from '../../lib/bundle'
+import {attentionReasons, patternSite, scriptSafety, type Safety} from '../../lib/safety'
 import {deleteScripts, patchScripts} from '../../lib/storage'
 import {templateUpdates} from '../../lib/templates'
 import {matchesUrlPattern} from '../../lib/url-match'
 import type {RunRecord, Script} from '../../lib/types'
-import {Badge, RunStatusBadge} from '../../ui/badges'
-import Button, {IconButton} from '../../ui/Button'
+import {SafetyTag, StatusStamp} from '../../ui/badges'
+import Button, {IconButton, TextButton} from '../../ui/Button'
 import {useConfirm} from '../../ui/Dialog'
-import {inputCls, SelectField} from '../../ui/Field'
+import {inputCls} from '../../ui/Field'
 import {formatAgo} from '../../ui/format'
 import {useHistory, useScripts} from '../../ui/hooks'
+import {EmptyState, Menu, Segmented} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
-import Cheatsheet from '../components/Cheatsheet'
+import {useCreateScript} from '../components/CreateGate'
 import {exportScripts} from '../download'
 import {useNav, useRunAction, useTarget} from '../nav'
 
-type Filter = 'all' | 'here' | 'favorites' | 'enabled' | 'disabled' | 'auto' | 'updates'
-type Sort = 'name' | 'updated' | 'recent-run'
+type Filter = 'all' | 'favorites' | 'safe' | 'attention'
 
-const NEW_DRAFT = {name: '', description: '', urlPattern: '', code: '// Read something from the page and return it.\nreturn document.title'}
+type Row = {script: Script; safety: Safety; attention: string[]; lastRun?: RunRecord; here: boolean}
 
 export default function Library() {
   const {value: scripts, loaded} = useScripts()
@@ -29,53 +30,59 @@ export default function Library() {
   const run = useRunAction()
   const confirm = useConfirm()
   const toast = useToast()
+  const {create} = useCreateScript()
   const fileRef = useRef<HTMLInputElement>(null)
 
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
-  const [sort, setSort] = useState<Sort>('name')
-  const [tag, setTag] = useState<string | null>(null)
+  const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
-  const lastRun = useMemo(() => {
-    const m = new Map<string, RunRecord>()
-    for (const r of history) if (r.scriptId && !m.has(r.scriptId)) m.set(r.scriptId, r)
-    return m
-  }, [history])
+  const rows = useMemo<Row[]>(() => {
+    const last = new Map<string, RunRecord>()
+    for (const r of history) if (r.scriptId && !last.has(r.scriptId)) last.set(r.scriptId, r)
+    const updates = new Set(templateUpdates(scripts).map((u) => u.script.id))
+    return scripts.map((s) => {
+      const safety = scriptSafety(s)
+      const lastRun = last.get(s.id)
+      return {
+        script: s,
+        safety,
+        lastRun,
+        attention: attentionReasons(s, {safety, hasUpdate: updates.has(s.id), lastRun}).map((r) => r.text),
+        here: !!target && !!s.urlPattern && matchesUrlPattern(s.urlPattern, target.url)
+      }
+    })
+  }, [scripts, history, target])
 
-  const updates = useMemo(() => new Set(templateUpdates(scripts).map((u) => u.script.id)), [scripts])
-  const allTags = useMemo(() => Array.from(new Set(scripts.flatMap((s) => s.tags))).sort(), [scripts])
+  const counts = useMemo(
+    () => ({
+      all: rows.length,
+      favorites: rows.filter((r) => r.script.favorite).length,
+      safe: rows.filter((r) => r.safety === 'read-only').length,
+      attention: rows.filter((r) => r.attention.length > 0).length
+    }),
+    [rows]
+  )
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const list = scripts.filter((s) => {
-      if (q && !`${s.name} ${s.description} ${s.urlPattern} ${s.tags.join(' ')}`.toLowerCase().includes(q)) return false
-      if (tag && !s.tags.includes(tag)) return false
-      switch (filter) {
-        case 'here':
-          return !!target && !!s.urlPattern && matchesUrlPattern(s.urlPattern, target.url)
-        case 'favorites':
-          return s.favorite
-        case 'enabled':
-          return s.enabled
-        case 'disabled':
-          return !s.enabled
-        case 'auto':
-          return s.autoRun.enabled
-        case 'updates':
-          return updates.has(s.id)
-        default:
-          return true
-      }
-    })
-    list.sort((a, b) => {
-      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1
-      if (sort === 'updated') return b.updatedAt - a.updatedAt
-      if (sort === 'recent-run') return (lastRun.get(b.id)?.startedAt ?? 0) - (lastRun.get(a.id)?.startedAt ?? 0)
-      return a.name.localeCompare(b.name)
-    })
-    return list
-  }, [scripts, query, tag, filter, sort, target, updates, lastRun])
+    return rows
+      .filter(({script: s, safety, attention}) => {
+        if (q && !`${s.name} ${s.description} ${s.urlPattern} ${s.tags.join(' ')}`.toLowerCase().includes(q)) return false
+        if (filter === 'favorites') return s.favorite
+        if (filter === 'safe') return safety === 'read-only'
+        if (filter === 'attention') return attention.length > 0
+        return true
+      })
+      .sort(
+        (a, b) =>
+          Number(b.here) - Number(a.here) ||
+          Number(b.script.favorite) - Number(a.script.favorite) ||
+          Number(b.script.enabled) - Number(a.script.enabled) ||
+          a.script.name.localeCompare(b.script.name)
+      )
+  }, [rows, query, filter])
 
   const selectedScripts = scripts.filter((s) => selected.has(s.id))
   const toggleSelect = (id: string) =>
@@ -85,25 +92,28 @@ export default function Library() {
       else next.add(id)
       return next
     })
-  const allVisibleSelected = visible.length > 0 && visible.every((s) => selected.has(s.id))
+  const endSelect = () => {
+    setSelecting(false)
+    setSelected(new Set())
+  }
 
   async function bulkDelete() {
     const n = selectedScripts.length
     const ok = await confirm({
       title: `Delete ${n} script${n === 1 ? '' : 's'}?`,
-      body: 'Deleted scripts cannot be recovered unless you exported them. Run history is kept.',
+      body: 'Deleted scripts can’t be recovered unless you exported them. Their run history is kept.',
       confirmLabel: 'Delete',
       tone: 'danger'
     })
     if (!ok) return
     await deleteScripts(selectedScripts.map((s) => s.id))
-    setSelected(new Set())
+    endSelect()
     toast('ok', `Deleted ${n} script${n === 1 ? '' : 's'}.`)
   }
 
   async function bulkEnable(enabled: boolean) {
     await patchScripts(Array.from(selected), {enabled})
-    toast('ok', `${enabled ? 'Enabled' : 'Disabled'} ${selected.size} script${selected.size === 1 ? '' : 's'}.`)
+    toast('ok', `${enabled ? 'Turned on' : 'Turned off'} ${selected.size} script${selected.size === 1 ? '' : 's'}.`)
   }
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -118,260 +128,204 @@ export default function Library() {
     }
   }
 
-  if (!loaded) return <div className="h-20 animate-pulse rounded-md border border-border bg-surface" aria-busy="true" />
+  if (!loaded) return <div className="h-20 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />
 
   return (
-    <section aria-labelledby="lib-title" className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex items-center gap-1.5">
-        <h2 id="lib-title" className="m-0 mr-auto text-sm font-semibold">
-          Scripts <span className="font-normal text-muted">{scripts.length}</span>
+    <section aria-labelledby="lib-title" className="flex flex-col gap-3">
+      <div className="flex items-center gap-1">
+        <h2 id="lib-title" className="m-0 mr-auto text-[17px] font-semibold tracking-[-0.015em]">
+          My scripts
         </h2>
-        <IconButton label="Import from file (.json export)" onClick={() => fileRef.current?.click()}>
-          <FileUp className="size-3.5" />
-        </IconButton>
-        <Button onClick={() => nav.go({kind: 'import'})}>
-          <Download className="size-3.5" aria-hidden="true" />
-          Import
+        <Button size="sm" onClick={create}>
+          <Plus aria-hidden="true" />
+          Create script
         </Button>
-        <Button variant="primary" onClick={() => nav.go({kind: 'edit', draft: NEW_DRAFT})}>
-          <Plus className="size-3.5" aria-hidden="true" />
-          New
-        </Button>
+        <Menu
+          label="More library actions"
+          items={[
+            {label: 'Import from a link', icon: <Download />, onSelect: () => nav.go({kind: 'import'})},
+            {label: 'Import from a file', icon: <FileUp />, onSelect: () => fileRef.current?.click()},
+            {label: 'Export all scripts', icon: <Upload />, onSelect: () => exportScripts(scripts), disabled: scripts.length === 0},
+            'sep',
+            {label: 'Select several', icon: <CheckSquare />, onSelect: () => setSelecting(true), disabled: scripts.length === 0}
+          ]}
+        />
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} aria-hidden="true" tabIndex={-1} />
       </div>
 
       {scripts.length === 0 ? (
-        <EmptyLibrary />
+        <EmptyState
+          icon={<LayoutTemplate />}
+          title="No scripts yet"
+          actions={
+            <>
+              <Button variant="primary" onClick={() => nav.go({kind: 'tab', tab: 'templates'})}>
+                <LayoutTemplate aria-hidden="true" />
+                Browse templates
+              </Button>
+              <Button onClick={create}>
+                <Plus aria-hidden="true" />
+                Create script
+              </Button>
+            </>
+          }
+        >
+          Start from a ready-made template for Buku Tanah, Persil, Surat Ukur or Data Elektronik. No account needed. Templates install here, and nothing runs until you press
+          Run.
+        </EmptyState>
       ) : (
         <>
-          <div className="flex flex-col gap-1.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
-              <label htmlFor="lib-search" className="sr-only">
-                Search scripts
-              </label>
-              <input
-                id="lib-search"
-                type="search"
-                placeholder="Search name, pattern, tag…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className={`${inputCls} pl-7`}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              <SelectField
-                label="Show"
-                hideLabel
-                value={filter}
-                onValue={(v) => setFilter(v as Filter)}
-                options={[
-                  {value: 'all', label: 'All scripts'},
-                  {value: 'here', label: 'Matching this page'},
-                  {value: 'favorites', label: 'Favorites'},
-                  {value: 'enabled', label: 'Enabled'},
-                  {value: 'disabled', label: 'Disabled'},
-                  {value: 'auto', label: 'Auto-run on'},
-                  {value: 'updates', label: `Updates available (${updates.size})`}
-                ]}
-              />
-              <SelectField
-                label="Sort by"
-                hideLabel
-                value={sort}
-                onValue={(v) => setSort(v as Sort)}
-                options={[
-                  {value: 'name', label: 'Sort: name'},
-                  {value: 'updated', label: 'Sort: last edited'},
-                  {value: 'recent-run', label: 'Sort: last run'}
-                ]}
-              />
-            </div>
-            {allTags.length > 0 && (
-              <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by tag">
-                {allTags.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    aria-pressed={tag === t}
-                    onClick={() => setTag(tag === t ? null : t)}
-                    className={`cursor-pointer rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
-                      tag === t ? 'border-accent-fill bg-accent-fill text-white' : 'border-border text-muted hover:text-fg'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 text-[11px] text-muted">
-            <label className="inline-flex cursor-pointer items-center gap-1.5">
-              <input
-                type="checkbox"
-                className="size-3.5 cursor-pointer accent-accent-fill"
-                checked={allVisibleSelected}
-                onChange={() => setSelected(allVisibleSelected ? new Set() : new Set(visible.map((s) => s.id)))}
-              />
-              {selected.size > 0 ? `${selected.size} selected` : `Select (${visible.length} shown)`}
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
+            <label htmlFor="lib-search" className="sr-only">
+              Search scripts
             </label>
-            {selected.size > 0 && (
-              <div className="ml-auto flex gap-1" role="group" aria-label="Bulk actions">
-                <IconButton size="sm" label="Enable selected" onClick={() => bulkEnable(true)}>
-                  <Power className="size-3" />
-                </IconButton>
-                <IconButton size="sm" label="Disable selected" onClick={() => bulkEnable(false)}>
-                  <PowerOff className="size-3" />
-                </IconButton>
-                <IconButton size="sm" label="Export selected" onClick={() => exportScripts(selectedScripts)}>
-                  <Upload className="size-3" />
-                </IconButton>
-                <IconButton size="sm" variant="danger" label="Delete selected" onClick={bulkDelete}>
-                  <Trash2 className="size-3" />
-                </IconButton>
-              </div>
-            )}
+            <input
+              id="lib-search"
+              type="search"
+              placeholder="Search scripts"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className={`${inputCls} h-9 pl-9`}
+            />
           </div>
+          <Segmented
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              {value: 'all', label: 'All', count: counts.all},
+              {value: 'favorites', label: 'Favorites', count: counts.favorites},
+              {value: 'safe', label: 'Safe', count: counts.safe},
+              {value: 'attention', label: 'Requires attention', count: counts.attention}
+            ]}
+          />
+
+          {selecting && (
+            <div role="toolbar" aria-label="Selected scripts" className="flex h-10 items-center gap-1 rounded-xl border border-border bg-surface-2 pr-1 pl-3 text-[12.5px]">
+              <span className="mr-auto font-medium">{selected.size === 0 ? 'Select scripts below' : `${selected.size} selected`}</span>
+              <IconButton size="sm" label="Turn on selected" disabled={!selected.size} onClick={() => bulkEnable(true)}>
+                <Power />
+              </IconButton>
+              <IconButton size="sm" label="Turn off selected" disabled={!selected.size} onClick={() => bulkEnable(false)}>
+                <PowerOff />
+              </IconButton>
+              <IconButton size="sm" label="Export selected" disabled={!selected.size} onClick={() => exportScripts(selectedScripts)}>
+                <Upload />
+              </IconButton>
+              <IconButton size="sm" label="Delete selected" disabled={!selected.size} onClick={bulkDelete} className="text-err">
+                <Trash2 />
+              </IconButton>
+              <IconButton size="sm" label="Stop selecting" onClick={endSelect}>
+                <X />
+              </IconButton>
+            </div>
+          )}
 
           {visible.length === 0 ? (
-            <p className="m-0 rounded-md border border-dashed border-border px-3 py-5 text-center text-[12px] text-muted">
-              No scripts match these filters.{' '}
-              <button
-                type="button"
-                className="cursor-pointer text-accent underline underline-offset-2"
+            <div className="rounded-xl border border-dashed border-border-strong px-4 py-6 text-center text-[13px] text-muted">
+              {filter === 'attention' && !query ? 'Nothing needs your attention right now.' : 'No scripts match.'}{' '}
+              <TextButton
                 onClick={() => {
                   setQuery('')
                   setFilter('all')
-                  setTag(null)
                 }}
               >
-                Clear filters
-              </button>
-            </p>
+                Show all scripts
+              </TextButton>
+            </div>
           ) : (
-            <ul className="m-0 flex min-h-0 list-none flex-col gap-1.5 overflow-y-auto p-0 pr-0.5" aria-label="Scripts">
-              {visible.map((s) => (
+            <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-[var(--shadow-sheet)]" aria-label="Scripts">
+              {visible.map((r) => (
                 <ScriptRow
-                  key={s.id}
-                  script={s}
-                  selected={selected.has(s.id)}
-                  onSelect={() => toggleSelect(s.id)}
-                  lastRun={lastRun.get(s.id)}
-                  hasUpdate={updates.has(s.id)}
-                  matchesHere={!!target && !!s.urlPattern && matchesUrlPattern(s.urlPattern, target.url)}
-                  onRun={() => run(s)}
-                  onEdit={() => nav.go({kind: 'edit', draft: s})}
+                  key={r.script.id}
+                  row={r}
+                  selecting={selecting}
+                  selected={selected.has(r.script.id)}
+                  onSelect={() => toggleSelect(r.script.id)}
+                  onOpen={() => nav.go({kind: 'script', id: r.script.id})}
+                  onRun={() => run(r.script)}
                 />
               ))}
             </ul>
           )}
         </>
       )}
-      <Cheatsheet />
     </section>
   )
 }
 
 function ScriptRow({
-  script: s,
+  row: {script: s, safety, attention, lastRun, here},
+  selecting,
   selected,
   onSelect,
-  lastRun,
-  hasUpdate,
-  matchesHere,
-  onRun,
-  onEdit
+  onOpen,
+  onRun
 }: {
-  script: Script
+  row: Row
+  selecting: boolean
   selected: boolean
   onSelect: () => void
-  lastRun?: RunRecord
-  hasUpdate: boolean
-  matchesHere: boolean
+  onOpen: () => void
   onRun: () => void
-  onEdit: () => void
 }) {
   const nameId = `script-${s.id}`
+  const purpose = s.description.trim() || (safety === 'changes' ? 'Changes records on the page.' : 'Reads data from the page.')
   return (
     <li
       aria-labelledby={nameId}
-      className={`flex items-start gap-2 rounded-md border bg-surface p-2 ${selected ? 'border-accent-fill' : 'border-border'} ${s.enabled ? '' : 'opacity-70'}`}
+      className={`group relative flex items-start gap-3 border-t border-border px-3.5 py-3 first:border-t-0 transition-colors hover:bg-surface-2/60 ${selected ? 'bg-accent-soft/60' : ''}`}
     >
-      <input type="checkbox" checked={selected} onChange={onSelect} aria-label={`Select ${s.name}`} className="mt-1 size-3.5 cursor-pointer accent-accent-fill" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1">
+      {selecting && (
+        <input type="checkbox" checked={selected} onChange={onSelect} aria-label={`Select ${s.name}`} className="relative z-10 mt-1 size-4 shrink-0 cursor-pointer" />
+      )}
+      <div className={`flex min-w-0 flex-1 flex-col gap-1 ${s.enabled ? '' : 'opacity-60'}`}>
+        <div className="flex items-center gap-1.5">
+          {s.favorite && <Star className="size-3.5 shrink-0 fill-current text-faint" aria-label="Favorite" />}
           <button
             type="button"
-            aria-pressed={s.favorite}
-            aria-label={s.favorite ? `Unfavorite ${s.name}` : `Favorite ${s.name}`}
-            onClick={() => patchScripts([s.id], {favorite: !s.favorite})}
-            className="cursor-pointer rounded text-muted hover:text-warn"
+            id={nameId}
+            onClick={selecting ? onSelect : onOpen}
+            className="min-w-0 cursor-pointer truncate text-left text-[14px] leading-snug font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+            aria-label={selecting ? `Select ${s.name}` : `Open ${s.name}`}
           >
-            <Star className={`size-3.5 ${s.favorite ? 'fill-warn text-warn' : ''}`} />
-          </button>
-          <span id={nameId} className="truncate text-[13px] font-semibold">
             {s.name}
+          </button>
+        </div>
+        <p className="m-0 line-clamp-2 text-[12.5px] leading-snug text-muted">{purpose}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <SafetyTag safety={safety} size="sm" />
+          <span className="min-w-0 truncate text-[12px] text-muted" title={s.urlPattern || 'Runs on any page'}>
+            {here ? <span className="font-medium text-accent">This page</span> : patternSite(s.urlPattern)}
           </span>
+          {!s.enabled && <span className="text-[12px] text-muted">· Off</span>}
         </div>
-        <div className="mt-0.5 truncate font-mono text-[11px] text-muted" title={s.urlPattern || 'No URL pattern'}>
-          {s.urlPattern || 'any page'}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1">
-          {matchesHere && <Badge tone="accent">Matches this page</Badge>}
-          {!s.enabled && <Badge>Disabled</Badge>}
-          {s.autoRun.enabled && (
-            <Badge tone="accent" icon={Zap} title={s.autoRun.requireConfirm ? 'Auto-run asks before running' : 'Auto-runs on matching pages'}>
-              Auto{s.autoRun.requireConfirm ? ' · ask' : ''}
-              {s.autoRun.dryRun ? ' · dry' : ''}
-            </Badge>
-          )}
-          {s.source.kind === 'remote' && s.source.trust === 'unsigned' && <Badge tone="warn">Unsigned source</Badge>}
-          {hasUpdate && <Badge tone="warn">Update available</Badge>}
-          {lastRun && (
-            <span className="inline-flex items-center gap-1 text-[10px] text-muted">
-              <RunStatusBadge status={lastRun.status} />
-              {formatAgo(lastRun.startedAt)}
-            </span>
-          )}
-        </div>
+        {(attention.some((a) => a !== 'Changes website data') || lastRun) && (
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+            {lastRun && (
+              <span className="inline-flex items-center gap-1.5">
+                <StatusStamp status={lastRun.status} dryRun={lastRun.dryRun} />
+                {formatAgo(lastRun.startedAt)}
+              </span>
+            )}
+            {attention
+              .filter((a) => a !== 'Changes website data' && a !== 'Last run failed')
+              .map((a, i) => (
+                <span key={a} className="font-medium text-fg">
+                  {i > 0 && <span aria-hidden="true" className="mr-2 font-normal text-faint">·</span>}
+                  {a}
+                </span>
+              ))}
+          </div>
+        )}
       </div>
-      <div className="flex shrink-0 gap-1">
-        <Button variant="primary" onClick={onRun} aria-label={`Run ${s.name}`}>
-          <Play className="size-3.5" aria-hidden="true" />
+      {!selecting && (
+        <Button variant="primary" className="relative z-10 shrink-0" onClick={onRun} aria-label={`Run ${s.name}`} disabled={!s.enabled} title={s.enabled ? undefined : 'Turned off'}>
+          <Play className="fill-current" aria-hidden="true" />
           Run
         </Button>
-        <IconButton label={`Edit ${s.name}`} onClick={onEdit}>
-          <Pencil className="size-3.5" />
-        </IconButton>
-      </div>
+      )}
     </li>
-  )
-}
-
-function EmptyLibrary() {
-  const nav = useNav()
-  return (
-    <div className="flex flex-col gap-2.5 rounded-md border border-dashed border-border-strong p-3.5">
-      <p className="m-0 text-[13px] font-semibold">No scripts yet</p>
-      <p className="m-0 text-[12px] leading-relaxed text-muted">
-        Scripts are small pieces of JavaScript that read or fill the page you are on. Start from a template — the BPN ones cover Buku Tanah, Persil, Surat
-        Ukur and Data Elektronik — or write your own.
-      </p>
-      <div className="flex flex-wrap gap-1.5">
-        <Button variant="primary" onClick={() => nav.go({kind: 'tab', tab: 'templates'})}>
-          <LayoutTemplate className="size-3.5" aria-hidden="true" />
-          Browse templates
-        </Button>
-        <Button onClick={() => nav.go({kind: 'edit', draft: NEW_DRAFT})}>
-          <Plus className="size-3.5" aria-hidden="true" />
-          Write a script
-        </Button>
-        <Button onClick={() => nav.go({kind: 'import'})}>
-          <Download className="size-3.5" aria-hidden="true" />
-          Import
-        </Button>
-      </div>
-    </div>
   )
 }

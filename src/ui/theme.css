@@ -1,36 +1,157 @@
 /* LandCat shared theme. Imported after `@import "tailwindcss"` by the popup and
-   sidebar. The content-script panel keeps its own copy (shadow DOM). */
+   sidebar. The content-script panel keeps its own copy (shadow DOM).
+
+   Light first. Dark applies with <html data-theme="dark">, or with
+   data-theme="system" when the OS prefers dark. Tailwind utilities read the
+   variables, so overriding them per theme restyles everything.
+
+   Colour roles (one meaning each):
+     accent   — teal. Action, focus, selection. Nothing else.
+     change   — amber. "Makes changes" to website data. Nothing else.
+     ok / err — run outcomes only.
+*/
 
 @theme {
-  --color-bg: #0a0c10;
-  --color-surface: #11151c;
-  --color-surface-2: #161b24;
-  --color-surface-3: #1c2330;
-  --color-border: #232a36;
-  --color-border-strong: #313a4a;
-  --color-muted: #9aa3b2;
-  --color-fg: #e5e7eb;
-  /* Accent on dark (text, icons, focus). */
-  --color-accent: #6aa0ff;
-  /* Filled accent surfaces carrying white text (≥4.5:1). */
-  --color-accent-fill: #2563eb;
-  --color-accent-fill-hover: #3b74f0;
-  --color-danger: #f07878;
-  --color-danger-fill: #b42828;
-  --color-danger-border: #4a2228;
-  --color-ok: #4ade80;
-  --color-ok-border: #1f3b2a;
-  --color-warn: #f5b84a;
-  --color-warn-border: #4a3a18;
-  --color-err: #f87171;
-  --color-err-border: #3b1f24;
+  --color-bg: #f6f6f3;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f1ed;
+  --color-surface-3: #e8e7e1;
+  --color-border: #e2e1da;
+  --color-border-strong: #cbc9bf;
+  --color-muted: #596170;
+  --color-faint: #7a818d;
+  --color-fg: #1c2230;
+
+  --color-accent: #0e6f78;
+  --color-accent-fill: #0e6f78;
+  --color-accent-fill-hover: #0b5d65;
+  --color-accent-soft: #e4f1f1;
+  --color-accent-border: #b9dadb;
+
+  --color-change: #8f4504;
+  --color-change-fill: #b45309;
+  --color-change-soft: #fcf1e3;
+  --color-change-border: #efd2ad;
+
+  --color-ok: #1d7043;
+  --color-ok-soft: #e8f4ec;
+  --color-ok-border: #c4e2cf;
+  --color-err: #b42318;
+  --color-err-soft: #fcedeb;
+  --color-err-border: #f0c8c3;
+
+  /* Legacy aliases kept for the popup and import views. */
+  /* Cautions (broad patterns, unsigned sources) use the err family, never amber. */
+  --color-warn: var(--color-err);
+  --color-warn-border: var(--color-err-border);
+  --color-danger: var(--color-err);
+  --color-danger-fill: #b42318;
+  --color-danger-border: var(--color-err-border);
 
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, "Noto Sans", sans-serif;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
-    "Courier New", monospace;
+    -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --shadow-sheet: 0 1px 2px rgb(28 34 48 / 0.05), 0 8px 24px -12px rgb(28 34 48 / 0.18);
+  --shadow-dialog: 0 2px 6px rgb(28 34 48 / 0.08), 0 24px 56px -16px rgb(28 34 48 / 0.32);
+
+  --animate-tick: tick 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-rise: rise 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-arm: arm 520ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* The permit arms: a ring opens out from the confirm button once. */
+  @keyframes arm {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-change-fill) 45%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 10px transparent;
+    }
+  }
+
+  @keyframes tick {
+    from {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  /* Transform only: content stays visible even where animations don't tick. */
+  @keyframes rise {
+    from {
+      transform: translateY(8px);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  :root[data-theme="dark"] {
+    --color-bg: #111418;
+    --color-surface: #181c22;
+    --color-surface-2: #1e232a;
+    --color-surface-3: #272d36;
+    --color-border: #2a3039;
+    --color-border-strong: #3a424e;
+    --color-muted: #a2aab6;
+    --color-faint: #848c98;
+    --color-fg: #e8eaed;
+    --color-accent: #6cc8cf;
+    --color-accent-fill: #0f7680;
+    --color-accent-fill-hover: #128591;
+    --color-accent-soft: #15292c;
+    --color-accent-border: #24484c;
+    --color-change: #f2b46e;
+    --color-change-fill: #c2620e;
+    --color-change-soft: #2a1f12;
+    --color-change-border: #54391a;
+    --color-ok: #7bd39f;
+    --color-ok-soft: #14251b;
+    --color-ok-border: #234431;
+    --color-err: #f4978f;
+    --color-err-soft: #2c1715;
+    --color-err-border: #55282a;
+    --color-danger-fill: #b42318;
+    --shadow-sheet: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+    --shadow-dialog: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 56px -16px rgb(0 0 0 / 0.7);
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] {
+      --color-bg: #111418;
+      --color-surface: #181c22;
+      --color-surface-2: #1e232a;
+      --color-surface-3: #272d36;
+      --color-border: #2a3039;
+      --color-border-strong: #3a424e;
+      --color-muted: #a2aab6;
+      --color-faint: #848c98;
+      --color-fg: #e8eaed;
+      --color-accent: #6cc8cf;
+      --color-accent-fill: #0f7680;
+      --color-accent-fill-hover: #128591;
+      --color-accent-soft: #15292c;
+      --color-accent-border: #24484c;
+      --color-change: #f2b46e;
+      --color-change-fill: #c2620e;
+      --color-change-soft: #2a1f12;
+      --color-change-border: #54391a;
+      --color-ok: #7bd39f;
+      --color-ok-soft: #14251b;
+      --color-ok-border: #234431;
+      --color-err: #f4978f;
+      --color-err-soft: #2c1715;
+      --color-err-border: #55282a;
+      --shadow-sheet: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+      --shadow-dialog: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 56px -16px rgb(0 0 0 / 0.7);
+      color-scheme: dark;
+    }
+  }
 }
 
 html,
@@ -41,13 +162,15 @@ body {
   color: var(--color-fg);
   font-family: var(--font-sans);
   font-size: 13px;
-  color-scheme: dark;
+  line-height: 1.45;
+  color-scheme: light;
   font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-accent-fill) 55%, transparent);
-  color: #fff;
+  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  color: var(--color-fg);
 }
 
 * {
@@ -60,14 +183,28 @@ body {
   outline-offset: 2px;
 }
 
+a {
+  color: var(--color-accent);
+  text-underline-offset: 2px;
+}
+
 input,
 textarea,
 select {
   caret-color: var(--color-accent);
+  accent-color: var(--color-accent-fill);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
 }
 
 dialog::backdrop {
-  background: rgb(5 7 10 / 0.72);
+  background: rgb(17 20 24 / 0.38);
+}
+:root[data-theme="dark"] dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -76,5 +213,43 @@ dialog::backdrop {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Consequence tag: a hang-tag with a notched leading edge and an eyelet. */
+.lc-tag {
+  border-radius: 0 5px 5px 0;
+  border-left-width: 0;
+  clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%);
+  background-clip: padding-box;
+}
+.lc-tag::before {
+  /* draws the notched edge's border, which clip-path would otherwise cut */
+  content: "";
+  position: absolute;
+  inset: -1px auto -1px 0;
+  width: 8px;
+  background: currentColor;
+  opacity: 0.28;
+  clip-path: polygon(7px 0, 8px 0, 8px 1px, 1px 50%, 8px calc(100% - 1px), 8px 100%, 7px 100%, 0 50%);
+}
+.lc-tag-eyelet {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
+}
+
+@keyframes lc-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
   }
 }
