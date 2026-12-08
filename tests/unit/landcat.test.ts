@@ -1,0 +1,459 @@
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {describe, expect, it, vi} from 'vitest'
+import {installChromeMock} from './chrome-mock'
+
+installChromeMock()
+const {normalizePairingCode, splitPairingCode, createPkcePair, pkceChallenge, browserLabel, PAIRING_ALPHABET} = await import('../../src/lib/landcat/pairing')
+const {revisionKey, heldRevision, verifyLibrary, diffLibrary, offerToCandidate, libraryUrl} = await import('../../src/lib/landcat/sync')
+const {summarizeRun, sanitizeQueued, runBatches, hostnameOnly, shouldShareRuns, RUN_BATCH_MAX} = await import('../../src/lib/landcat/runs')
+const {createTokenManager, DeviceRevokedError} = await import('../../src/lib/landcat/tokens')
+const {parseBridgeRequest, isAllowedBridgeOrigin, originOf, bridgeReply} = await import('../../src/lib/landcat/bridge')
+const {landcatOriginsFrom, LANDCAT_PRODUCTION_ORIGINS, LANDCAT_DEV_ORIGIN} = await import('../../src/lib/config')
+type Script = import('../../src/lib/types').Script
+type RunRecord = import('../../src/lib/types').RunRecord
+type LinkState = import('../../src/lib/landcat/store').LinkState
+
+const ORIGIN = 'https://landcat.veeutech.app'
+const sha = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex')
+
+function managed(over: {id?: string; remoteId: string; version: string; code?: string; origin?: string}): Script {
+  const code = over.code ?? `return ${over.remoteId}`
+  return {
+    id: over.id ?? `local-${over.remoteId}`,
+    name: `Script ${over.remoteId}`,
+    description: '',
+    urlPattern: 'https://*.atrbpn.go.id/*',
+    code,
+    createdAt: 1,
+    updatedAt: 1,
+    revision: 1,
+    contentHash: sha(code),
+    enabled: true,
+    favorite: false,
+    tags: [],
+    timeoutMs: 0,
+    autoRun: {enabled: false, debounceMs: 60_000, requireConfirm: true, dryRun: false},
+    source: {kind: 'remote', url: libraryUrl(over.origin ?? ORIGIN), remoteId: over.remoteId, version: over.version, trust: 'paired'},
+    installedAt: 1
+  }
+}
+
+function lib(scripts: Array<{id: number; version: number; code: string; sha256?: string}>) {
+  return {
+    publisher: 'Kantah',
+    revision: scripts.map((s) => `${s.id}.${s.version}`).sort().join(','),
+    minVersion: '3.3.0',
+    scripts: scripts.map((s) => ({
+      id: s.id,
+      name: `Script ${s.id}`,
+      description: 'd',
+      urlPattern: 'https://*.atrbpn.go.id/*',
+      code: s.code,
+      version: String(s.version),
+      sha256: s.sha256 ?? sha(s.code),
+      publisher: 'Kantah',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    }))
+  }
+}
+
+describe('pairing code', () => {
+  it('normalizes case, spaces and dashes', () => {
+    expect(normalizePairingCode('k7q-4m9')).toBe('K7Q4M9')
+    expect(normalizePairingCode(' K7Q 4M9 ')).toBe('K7Q4M9')
+    expect(normalizePairingCode('k-7-q-4-m-9')).toBe('K7Q4M9')
+  })
+  it('rejects wrong length and look-alike characters', () => {
+    expect(normalizePairingCode('K7Q4M')).toBeNull()
+    expect(normalizePairingCode('K7Q4M99')).toBeNull()
+    expect(normalizePairingCode('K7Q4M0')).toBeNull() // 0 is not in the alphabet
+    expect(normalizePairingCode('O1ILSZ')).toBeNull()
+    expect(normalizePairingCode('')).toBeNull()
+  })
+  it('accepts every alphabet character and splits 3-3', () => {
+    expect(normalizePairingCode(PAIRING_ALPHABET.slice(0, 6))).toBe(PAIRING_ALPHABET.slice(0, 6))
+    expect(splitPairingCode('K7Q4M9')).toEqual(['K7Q', '4M9'])
+  })
+})
+
+describe('PKCE', () => {
+  it('makes a 43-char base64url verifier whose S256 challenge matches', async () => {
+    const {codeVerifier, codeChallenge} = await createPkcePair()
+    expect(codeVerifier).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(codeChallenge).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    // Same computation as the server's verifyPkce (node crypto).
+    expect(codeChallenge).toBe(createHash('sha256').update(codeVerifier).digest('base64url'))
+    expect(await pkceChallenge(codeVerifier)).toBe(codeChallenge)
+  })
+  it('uses fresh randomness each time', async () => {
+    const a = await createPkcePair()
+    const b = await createPkcePair()
+    expect(a.codeVerifier).not.toBe(b.codeVerifier)
+  })
+  it('matches the RFC 7636 appendix B vector', async () => {
+    expect(await pkceChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM')
+  })
+})
+
+describe('browser label', () => {
+  it('names Chrome, Edge and Firefox with their major version', () => {
+    expect(browserLabel('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36')).toBe('Chrome 131')
+    expect(browserLabel('Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0')).toBe('Edge 131')
+    expect(browserLabel('Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0')).toBe('Firefox 133')
+  })
+})
+
+describe('library revision key', () => {
+  it('sorts id.version pairs as strings, like the server', () => {
+    expect(revisionKey([{id: 12, version: 3}, {id: 2, version: 10}, {id: 2, version: 9}])).toBe('12.3,2.10,2.9')
+    expect(revisionKey([])).toBe('')
+  })
+  it('reports what is installed from this origin only', () => {
+    const installed = [managed({remoteId: '7', version: '2'}), managed({remoteId: '3', version: '1'}), managed({remoteId: '9', version: '1', origin: 'https://other.example'})]
+    expect(heldRevision(installed, ORIGIN)).toBe('3.1,7.2')
+  })
+  it('equals the server revision when everything is installed and current', async () => {
+    const body = lib([{id: 3, version: 1, code: 'a'}, {id: 7, version: 2, code: 'b'}])
+    const installed = [managed({remoteId: '3', version: '1', code: 'a'}), managed({remoteId: '7', version: '2', code: 'b'})]
+    expect(heldRevision(installed, ORIGIN)).toBe(body.revision)
+  })
+})
+
+describe('sync diffing', () => {
+  it('classifies new, update, current and withdrawn scripts', async () => {
+    const snapshot = await verifyLibrary(
+      lib([
+        {id: 1, version: 1, code: 'one'},
+        {id: 2, version: 3, code: 'two v3'},
+        {id: 3, version: 1, code: 'three'}
+      ]),
+      ORIGIN
+    )
+    const installed = [
+      managed({remoteId: '2', version: '2', code: 'two v2'}),
+      managed({remoteId: '3', version: '1', code: 'three'}),
+      managed({remoteId: '4', version: '1', code: 'four'}),
+      // A same-named local script is never matched.
+      {...managed({remoteId: '1', version: '1', code: 'one'}), id: 'local', source: {kind: 'local'} as const}
+    ]
+    const diff = diffLibrary(snapshot, installed)
+    expect(diff.offers.map((o) => [o.entry.id, o.status])).toEqual([
+      ['1', 'new'],
+      ['2', 'update'],
+      ['3', 'current']
+    ])
+    expect(diff.newCount).toBe(1)
+    expect(diff.updateCount).toBe(1)
+    expect(diff.withdrawn.map((s) => s.source.kind === 'remote' && s.source.remoteId)).toEqual(['4'])
+  })
+
+  it('offers a version bump even when the code is identical', async () => {
+    const snapshot = await verifyLibrary(lib([{id: 5, version: 2, code: 'same'}]), ORIGIN)
+    const diff = diffLibrary(snapshot, [managed({remoteId: '5', version: '1', code: 'same'})])
+    expect(diff.offers[0].status).toBe('update')
+  })
+
+  it('refuses scripts whose SHA-256 does not match and does not call them withdrawn', async () => {
+    const snapshot = await verifyLibrary(
+      lib([
+        {id: 1, version: 1, code: 'good'},
+        {id: 2, version: 2, code: 'tampered', sha256: sha('original')}
+      ]),
+      ORIGIN
+    )
+    expect(snapshot.scripts.map((s) => s.id)).toEqual(['1'])
+    expect(snapshot.rejected).toEqual([{id: '2', name: 'Script 2', code: 'HASH_MISMATCH'}])
+    const diff = diffLibrary(snapshot, [managed({remoteId: '2', version: '1', code: 'old'})])
+    expect(diff.offers.map((o) => o.entry.id)).toEqual(['1'])
+    expect(diff.withdrawn).toEqual([])
+  })
+
+  it('rejects a body without a scripts list', async () => {
+    await expect(verifyLibrary({nope: true}, ORIGIN)).rejects.toThrow('INVALID_RESPONSE')
+  })
+
+  it('turns offers into review candidates that keep the server id and version', async () => {
+    const snapshot = await verifyLibrary(lib([{id: 2, version: 3, code: 'two v3'}]), ORIGIN)
+    const existing = managed({remoteId: '2', version: '2', code: 'two v2'})
+    const [offer] = diffLibrary(snapshot, [existing]).offers
+    const c = offerToCandidate(offer, ORIGIN)
+    expect(c.status).toBe('update')
+    expect(c.existing?.id).toBe(existing.id)
+    expect(c.trust).toBe('paired')
+    expect(c.sourceUrl).toBe('https://landcat.veeutech.app/api/extension/v1/library')
+    expect(c.entry).toMatchObject({remoteId: '2', version: '3', code: 'two v3'})
+    expect(c.problems).toEqual([])
+  })
+})
+
+describe('run summaries', () => {
+  const record = (over: Partial<RunRecord> = {}): RunRecord => ({
+    id: 'r1',
+    scriptId: 'local-7',
+    scriptName: 'Script 7',
+    scriptRevision: 1,
+    trigger: 'sidebar',
+    dryRun: false,
+    tabId: 1,
+    targetUrl: 'https://dokumen.atrbpn.go.id/path/x',
+    targetHost: 'dokumen.atrbpn.go.id',
+    startedAt: Date.UTC(2026, 11, 8, 1, 2, 3),
+    finishedAt: Date.UTC(2026, 11, 8, 1, 2, 4),
+    durationMs: 1000,
+    status: 'error',
+    errorCode: 'SCRIPT_ERROR',
+    error: 'secret page text',
+    result: {nik: '123'},
+    resultTruncated: false,
+    logs: [{level: 'info', message: 'form value', at: 1}],
+    charged: false,
+    ...over
+  })
+
+  it('keeps only the allow-listed fields', () => {
+    const s = summarizeRun(record(), managed({remoteId: '7', version: '4'}), ORIGIN)
+    expect(s).toEqual({
+      scriptId: 7,
+      scriptName: 'Script 7',
+      scriptVersion: 4,
+      outcome: 'failure',
+      errorCode: 'SCRIPT_ERROR',
+      hostname: 'dokumen.atrbpn.go.id',
+      dryRun: false,
+      startedAt: '2026-12-08T01:02:03.000Z',
+      durationMs: 1000
+    })
+  })
+
+  it('reports hostname only, never a path, query or fragment', () => {
+    expect(hostnameOnly('https://dokumen.atrbpn.go.id/a/b?nik=1#x')).toBe('dokumen.atrbpn.go.id')
+    expect(hostnameOnly('dokumen.atrbpn.go.id:8443/x')).toBe('dokumen.atrbpn.go.id')
+    expect(hostnameOnly('not a host!')).toBe('')
+    const s = summarizeRun(record({targetHost: '', targetUrl: 'https://a.atrbpn.go.id/p?q=1'}), managed({remoteId: '7', version: '4'}), ORIGIN)
+    expect(s?.hostname).toBe('a.atrbpn.go.id')
+  })
+
+  it('skips running, local and other-origin scripts', () => {
+    expect(summarizeRun(record({status: 'running'}), managed({remoteId: '7', version: '4'}), ORIGIN)).toBeNull()
+    expect(summarizeRun(record(), {...managed({remoteId: '7', version: '4'}), source: {kind: 'local'}}, ORIGIN)).toBeNull()
+    expect(summarizeRun(record(), managed({remoteId: '7', version: '4', origin: 'https://other.example'}), ORIGIN)).toBeNull()
+    expect(summarizeRun(record(), null, ORIGIN)).toBeNull()
+  })
+
+  it('re-sanitizes stored entries and drops unknown fields', () => {
+    const dirty = {
+      scriptId: 7,
+      scriptName: 'x',
+      scriptVersion: 1,
+      outcome: 'success',
+      hostname: 'https://h.example/path?q',
+      dryRun: true,
+      startedAt: '2026-12-08T00:00:00Z',
+      durationMs: 5,
+      url: 'https://h.example/path?q',
+      logs: ['nope'],
+      errorCode: 'lower case'
+    }
+    expect(sanitizeQueued(dirty)).toEqual({
+      scriptId: 7,
+      scriptName: 'x',
+      scriptVersion: 1,
+      outcome: 'success',
+      hostname: 'h.example',
+      dryRun: true,
+      startedAt: '2026-12-08T00:00:00.000Z',
+      durationMs: 5
+    })
+    expect(sanitizeQueued({...dirty, outcome: 'exploded'})).toBeNull()
+  })
+
+  it('batches at most 100 per call', () => {
+    const one = summarizeRun(record(), managed({remoteId: '7', version: '4'}), ORIGIN)!
+    const batches = runBatches(Array.from({length: 250}, () => one))
+    expect(batches.map((b) => b.length)).toEqual([RUN_BATCH_MAX, RUN_BATCH_MAX, 50])
+  })
+
+  it('local off overrides server on', () => {
+    expect(shouldShareRuns(true, false)).toBe(false)
+    expect(shouldShareRuns(false, true)).toBe(false)
+    expect(shouldShareRuns(true, true)).toBe(true)
+  })
+})
+
+describe('token refresh', () => {
+  function setup(opts: {expired?: boolean; respond?: (url: string, init: RequestInit) => Response | Promise<Response>} = {}) {
+    let link: LinkState = {
+      origin: ORIGIN,
+      deviceId: 'dev-1',
+      accountEmail: 'a@b.c',
+      accessToken: 'lce_old',
+      accessExpiresAt: opts.expired === false ? Date.now() + 10 * 60_000 : Date.now() - 1,
+      refreshToken: 'lcr_1',
+      status: 'connected',
+      serverShareRuns: true,
+      pairedAt: 1,
+      sync: {status: 'never', errorCode: null, lastAttemptAt: null, lastSuccessAt: null, minVersion: null, outdatedVersion: null}
+    }
+    let n = 0
+    const revoked: string[] = []
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      if (opts.respond) return opts.respond(url, init)
+      if (url.endsWith('/token/refresh')) {
+        const body = JSON.parse(String(init.body))
+        await new Promise((r) => setTimeout(r, 10))
+        if (body.refreshToken !== link.refreshToken) return new Response(JSON.stringify({error: {code: 'DEVICE_REVOKED', message: 'x'}}), {status: 401})
+        n++
+        return new Response(
+          JSON.stringify({deviceId: 'dev-1', accessToken: `lce_${n}`, accessExpiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), refreshToken: `lcr_${n + 1}`})
+        )
+      }
+      const auth = (init.headers as Record<string, string>).Authorization
+      return new Response(JSON.stringify({ok: true, auth, version: (init.headers as Record<string, string>)['X-LandCat-Extension-Version']}))
+    })
+    const tm = createTokenManager({
+      load: async () => structuredClone(link),
+      save: async (next) => {
+        link = structuredClone(next)
+      },
+      onRevoked: async (code) => {
+        revoked.push(code)
+        link = {...link, status: 'revoked', accessToken: null, refreshToken: null}
+      },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      extensionVersion: '3.4.0'
+    })
+    return {tm, fetchImpl, revoked, get link() {
+      return link
+    }}
+  }
+
+  const refreshCalls = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter(([u]) => String(u).endsWith('/token/refresh')).length
+
+  it('two concurrent refreshes make one network call and share the result', async () => {
+    const t = setup()
+    const [a, b] = await Promise.all([t.tm.refresh(), t.tm.refresh()])
+    expect(refreshCalls(t.fetchImpl)).toBe(1)
+    expect(a.accessToken).toBe('lce_1')
+    expect(b.accessToken).toBe('lce_1')
+    expect(t.link.refreshToken).toBe('lcr_2')
+    expect(t.revoked).toEqual([])
+  })
+
+  it('concurrent authed calls with an expired token refresh once', async () => {
+    const t = setup()
+    const results = await Promise.all([t.tm.authed<{auth: string}>('me'), t.tm.authed<{auth: string}>('library'), t.tm.authed<{auth: string}>('me')])
+    expect(refreshCalls(t.fetchImpl)).toBe(1)
+    expect(results.every((r) => r.auth === 'Bearer lce_1')).toBe(true)
+  })
+
+  it('a caller holding a stale token reuses the one another caller stored', async () => {
+    const t = setup()
+    await t.tm.refresh()
+    await t.tm.refresh('lce_old')
+    expect(refreshCalls(t.fetchImpl)).toBe(1)
+  })
+
+  it('sends the bearer token and extension version, never cookies', async () => {
+    const t = setup({expired: false})
+    const r = await t.tm.authed<{auth: string; version: string}>('me')
+    expect(r).toMatchObject({auth: 'Bearer lce_old', version: '3.4.0'})
+    const init = t.fetchImpl.mock.calls[0][1] as RequestInit
+    expect(init.credentials).toBe('omit')
+  })
+
+  it('marks the device revoked on DEVICE_REVOKED', async () => {
+    const t = setup({respond: () => new Response(JSON.stringify({error: {code: 'DEVICE_REVOKED', message: 'x'}}), {status: 401})})
+    await expect(t.tm.authed('me')).rejects.toBeInstanceOf(DeviceRevokedError)
+    expect(t.revoked).toEqual(['DEVICE_REVOKED'])
+    expect(t.link.refreshToken).toBeNull()
+  })
+
+  it('marks the device revoked on 401 right after a fresh refresh, and on NOT_VERIFIED', async () => {
+    const t = setup({
+      respond: (url) =>
+        url.endsWith('/token/refresh')
+          ? new Response(JSON.stringify({accessToken: 'lce_n', refreshToken: 'lcr_n', accessExpiresAt: new Date(Date.now() + 9e5).toISOString()}))
+          : new Response(JSON.stringify({error: {code: 'UNAUTHENTICATED', message: 'x'}}), {status: 401})
+    })
+    await expect(t.tm.authed('me')).rejects.toBeInstanceOf(DeviceRevokedError)
+    expect(t.revoked).toEqual(['UNAUTHENTICATED'])
+
+    const v = setup({expired: false, respond: () => new Response(JSON.stringify({error: {code: 'NOT_VERIFIED', message: 'x'}}), {status: 403})})
+    await expect(v.tm.authed('me')).rejects.toBeInstanceOf(DeviceRevokedError)
+    expect(v.revoked).toEqual(['NOT_VERIFIED'])
+  })
+
+  it('keeps the device on network errors', async () => {
+    const t = setup({
+      respond: () => {
+        throw new TypeError('Failed to fetch')
+      }
+    })
+    await expect(t.tm.authed('me')).rejects.toMatchObject({code: 'NETWORK'})
+    expect(t.revoked).toEqual([])
+    expect(t.link.refreshToken).toBe('lcr_1')
+  })
+})
+
+describe('bridge', () => {
+  const allowed = [ORIGIN, 'http://localhost:3000']
+  const msg = (over: Record<string, unknown> = {}) => ({source: 'landcat-web', type: 'landcat.ping', nonce: 'abc123', ...over})
+
+  it('accepts only exact configured origins', () => {
+    expect(isAllowedBridgeOrigin(ORIGIN, allowed)).toBe(true)
+    expect(isAllowedBridgeOrigin('http://localhost:3000', allowed)).toBe(true)
+    expect(isAllowedBridgeOrigin('http://localhost:3001', allowed)).toBe(false)
+    expect(isAllowedBridgeOrigin('https://landcat.veeutech.app.evil.com', allowed)).toBe(false)
+    expect(isAllowedBridgeOrigin('http://landcat.veeutech.app', allowed)).toBe(false)
+    expect(isAllowedBridgeOrigin('null', allowed)).toBe(false)
+    expect(isAllowedBridgeOrigin(undefined, allowed)).toBe(false)
+    expect(originOf('https://landcat.veeutech.app/extension?x=1')).toBe(ORIGIN)
+    expect(originOf('not a url')).toBeNull()
+  })
+
+  it('ignores messages from other origins or with the wrong shape', () => {
+    expect(parseBridgeRequest(msg(), 'https://dokumen.atrbpn.go.id', allowed)).toBeNull()
+    expect(parseBridgeRequest(msg({source: 'someone'}), ORIGIN, allowed)).toBeNull()
+    expect(parseBridgeRequest(msg({type: 'landcat.install'}), ORIGIN, allowed)).toBeNull()
+    expect(parseBridgeRequest(msg({nonce: ''}), ORIGIN, allowed)).toBeNull()
+    expect(parseBridgeRequest(null, ORIGIN, allowed)).toBeNull()
+    expect(parseBridgeRequest(msg(), ORIGIN, allowed)).toEqual({type: 'landcat.ping', nonce: 'abc123'})
+  })
+
+  it('validates pair.begin and pins the origin to the sender', () => {
+    const begin = msg({type: 'landcat.pair.begin', pairingId: '0193-abcd', code: 'k7q-4m9', origin: ORIGIN})
+    expect(parseBridgeRequest(begin, ORIGIN, allowed)).toEqual({type: 'landcat.pair.begin', nonce: 'abc123', pairingId: '0193-abcd', code: 'K7Q4M9', origin: ORIGIN})
+    expect(parseBridgeRequest({...begin, origin: 'https://evil.example'}, ORIGIN, allowed)).toBeNull()
+    expect(parseBridgeRequest({...begin, code: 'K7Q4M0'}, ORIGIN, allowed)).toBeNull()
+    expect(parseBridgeRequest({...begin, pairingId: '../x'}, ORIGIN, allowed)).toBeNull()
+  })
+
+  it('tags replies with the nonce', () => {
+    expect(bridgeReply('n1', {ok: true, nonce: 'forged', source: 'x'})).toEqual({ok: true, source: 'landcat-extension', nonce: 'n1'})
+  })
+})
+
+describe('LandCat origins config', () => {
+  it('drops the dev origin in production and anything that is not a bare https origin', () => {
+    expect(landcatOriginsFrom(undefined, false)).toEqual([...LANDCAT_PRODUCTION_ORIGINS, LANDCAT_DEV_ORIGIN])
+    expect(landcatOriginsFrom(undefined, true)).toEqual([...LANDCAT_PRODUCTION_ORIGINS])
+    expect(landcatOriginsFrom('https://a.example, http://b.example, https://c.example/path, http://localhost:3001', true)).toEqual(['https://a.example'])
+    // Explicitly listed, the dev origin is honoured even in a production build.
+    expect(landcatOriginsFrom('http://localhost:3000', true)).toEqual(['http://localhost:3000'])
+  })
+
+  it('every default origin is matched by the manifest bridge, externally_connectable and host permissions', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../../src/manifest.json', import.meta.url), 'utf8'))
+    const pattern = (o: string) => `${new URL(o).protocol}//${new URL(o).hostname}/*`
+    const bridge = manifest.content_scripts.find((c: {js: string[]}) => c.js.includes('content/landcat-bridge.ts'))
+    for (const o of [...LANDCAT_PRODUCTION_ORIGINS, LANDCAT_DEV_ORIGIN]) {
+      expect(bridge.matches).toContain(pattern(o))
+      expect(manifest['chromium:externally_connectable'].matches).toContain(pattern(o))
+      expect(manifest['chromium:host_permissions']).toContain(pattern(o))
+      expect(manifest['firefox:permissions']).toContain(pattern(o))
+    }
+    expect(manifest['chromium:permissions']).toContain('alarms')
+    expect(manifest['firefox:permissions']).toContain('alarms')
+  })
+})

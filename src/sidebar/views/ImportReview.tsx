@@ -83,7 +83,9 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="min-w-0 flex-1 text-[13px] font-semibold">{e.name}</span>
         <TrustBadge trust={c.trust} />
-        <Badge tone={c.status === 'new' ? 'accent' : c.status === 'identical' ? 'neutral' : 'warn'}>{STATUS_LABEL[c.status]}</Badge>
+        <Badge tone={c.status === 'new' ? 'accent' : c.status === 'identical' ? 'neutral' : 'warn'}>
+          {c.trust === 'paired' && c.status === 'update' ? 'Pembaruan tersedia' : STATUS_LABEL[c.status]}
+        </Badge>
       </div>
       {e.description && <p className="m-0 text-[12px] text-muted">{e.description}</p>}
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px]">
@@ -92,7 +94,11 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
         <dt className="text-muted">Publisher</dt>
         <dd className="m-0">{e.publisher || 'Not stated'}</dd>
         <dt className="text-muted">Version</dt>
-        <dd className="m-0">{e.version || '—'}</dd>
+        <dd className="m-0">
+          {c.status === 'update' && c.existing?.source.kind === 'remote' && c.existing.source.version && c.existing.source.version !== e.version
+            ? `${c.existing.source.version} → ${e.version || '—'}`
+            : e.version || '—'}
+        </dd>
         <dt className="text-muted">Updated</dt>
         <dd className="m-0">{e.updatedAt || '—'}</dd>
         <dt className="text-muted">Size</dt>
@@ -141,7 +147,7 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
           )}
           {c.status === 'update' && (
             <Button variant="primary" disabled={busy || c.problems.length > 0} onClick={() => act('update')}>
-              Update installed script
+              {c.trust === 'paired' ? 'Setujui pembaruan' : 'Update installed script'}
             </Button>
           )}
           {c.status === 'identical' && c.existing && (
@@ -149,7 +155,7 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
               Reinstall
             </Button>
           )}
-          {(c.status === 'conflict' || c.status === 'update') && (
+          {(c.status === 'conflict' || c.status === 'update') && c.trust !== 'paired' && (
             <Button disabled={busy || c.problems.length > 0} onClick={() => act('install-copy')}>
               Install as copy
             </Button>

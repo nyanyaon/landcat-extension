@@ -8,7 +8,8 @@ import Button, {IconButton} from '../../ui/Button'
 import {useConfirm} from '../../ui/Dialog'
 import {Toggle} from '../../ui/Field'
 import {formatAgo, formatDuration} from '../../ui/format'
-import {useHistory, useScripts} from '../../ui/hooks'
+import {offerToCandidate} from '../../lib/landcat/sync'
+import {useHistory, useLibraryDiff, useScripts} from '../../ui/hooks'
 import {Disclosure, EmptyState, Facts, Menu, Notice, SectionTitle, ViewHeader} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
 import {useCreateScript} from '../components/CreateGate'
@@ -24,7 +25,10 @@ export default function ScriptDetail({id}: {id: string}) {
   const toast = useToast()
   const {requireAccount} = useCreateScript()
 
+  const {link, diff} = useLibraryDiff()
   const s = scripts.find((x) => x.id === id)
+  const landcatUpdate = diff?.offers.find((o) => o.status === 'update' && o.existing?.id === id) ?? null
+  const landcatWithdrawn = !!diff?.withdrawn.some((w) => w.id === id)
   const runs = useMemo(() => history.filter((r) => r.scriptId === id).slice(0, 5), [history, id])
 
   if (!loaded) return <div className="h-40 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />
@@ -92,6 +96,25 @@ export default function ScriptDetail({id}: {id: string}) {
         </h2>
         <p className="m-0 text-[13.5px] leading-relaxed text-muted">{s.description.trim() || 'No description.'}</p>
       </div>
+
+      {landcatUpdate && link && (
+        <Notice
+          tone="info"
+          title="Pembaruan tersedia dari LandCat"
+          action={
+            <Button size="sm" variant="primary" onClick={() => nav.go({kind: 'review', candidates: [offerToCandidate(landcatUpdate, link.origin)], origin: `Akun LandCat · ${new URL(link.origin).host}`})}>
+              Tinjau perubahan
+            </Button>
+          }
+        >
+          Versi {landcatUpdate.entry.version} siap ditinjau. Versi yang terpasang tetap dipakai sampai Anda menyetujuinya.
+        </Notice>
+      )}
+      {landcatWithdrawn && (
+        <Notice tone="info" title="Tidak lagi ditugaskan">
+          Skrip ini sudah tidak ada di pustaka akun LandCat Anda dan tidak akan mendapat pembaruan. Hapus lewat menu di atas jika tidak diperlukan lagi.
+        </Notice>
+      )}
 
       {safety === 'changes' ? (
         <Notice tone="change" title="This script changes website data">

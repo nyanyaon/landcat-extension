@@ -1,18 +1,19 @@
 import React, {useMemo, useRef, useState} from 'react'
-import {CheckSquare, Download, FileUp, FlaskConical, Inbox, Play, Plus, Power, PowerOff, Search, Star, Trash2, Upload, X} from 'lucide-react'
+import {ArchiveX, CheckSquare, RefreshCw, Download, FileUp, FlaskConical, Inbox, Play, Plus, Power, PowerOff, Search, Star, Trash2, Upload, X} from 'lucide-react'
 import {parseBundle} from '../../lib/bundle'
 import {attentionReasons, patternSite, scriptSafety, type Safety} from '../../lib/safety'
 import {deleteScripts, patchScripts} from '../../lib/storage'
 import {addSamples} from '../../lib/samples'
 import {matchesUrlPattern} from '../../lib/url-match'
 import type {RunRecord, Script} from '../../lib/types'
-import {SafetyTag, StatusStamp} from '../../ui/badges'
+import {offerToCandidate} from '../../lib/landcat/sync'
+import {Badge, SafetyTag, StatusStamp} from '../../ui/badges'
 import Button, {IconButton, TextButton} from '../../ui/Button'
 import {useConfirm} from '../../ui/Dialog'
 import {inputCls} from '../../ui/Field'
 import {formatAgo} from '../../ui/format'
-import {useHistory, useScripts} from '../../ui/hooks'
-import {EmptyState, Menu, Segmented} from '../../ui/kit'
+import {useHistory, useLibraryDiff, useScripts} from '../../ui/hooks'
+import {EmptyState, Menu, Notice, Segmented} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
 import {useCreateScript} from '../components/CreateGate'
 import {exportScripts} from '../download'
@@ -20,11 +21,12 @@ import {useNav, useRunAction, useTarget} from '../nav'
 
 type Filter = 'all' | 'favorites' | 'safe' | 'attention'
 
-type Row = {script: Script; safety: Safety; attention: string[]; lastRun?: RunRecord; here: boolean}
+type Row = {script: Script; safety: Safety; attention: string[]; lastRun?: RunRecord; here: boolean; landcat?: 'update' | 'withdrawn'}
 
 export default function Library() {
   const {value: scripts, loaded} = useScripts()
   const {value: history} = useHistory()
+  const {link, diff} = useLibraryDiff()
   const target = useTarget()
   const nav = useNav()
   const run = useRunAction()
@@ -39,6 +41,8 @@ export default function Library() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
   const rows = useMemo<Row[]>(() => {
+    const updates = new Set(diff?.offers.filter((o) => o.status === 'update' && o.existing).map((o) => o.existing!.id))
+    const withdrawn = new Set(diff?.withdrawn.map((s) => s.id))
     const last = new Map<string, RunRecord>()
     for (const r of history) if (r.scriptId && !last.has(r.scriptId)) last.set(r.scriptId, r)
     return scripts.map((s) => {
@@ -49,10 +53,13 @@ export default function Library() {
         safety,
         lastRun,
         attention: attentionReasons(s, {safety, lastRun}).map((r) => r.text),
-        here: !!target && !!s.urlPattern && matchesUrlPattern(s.urlPattern, target.url)
+        here: !!target && !!s.urlPattern && matchesUrlPattern(s.urlPattern, target.url),
+        landcat: updates.has(s.id) ? ('update' as const) : withdrawn.has(s.id) ? ('withdrawn' as const) : undefined
       }
     })
-  }, [scripts, history, target])
+  }, [scripts, history, target, diff])
+
+  const pending = diff && link ? diff.offers.filter((o) => o.status !== 'current') : []
 
   const counts = useMemo(
     () => ({
@@ -151,6 +158,26 @@ export default function Library() {
         />
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} aria-hidden="true" tabIndex={-1} />
       </div>
+
+      {pending.length > 0 && link && (
+        <Notice
+          tone="info"
+          title={`${pending.length} skrip dari LandCat menunggu tinjauan`}
+          action={
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() =>
+                nav.go({kind: 'review', candidates: pending.map((o) => offerToCandidate(o, link.origin)), origin: `Akun LandCat · ${new URL(link.origin).host}`})
+              }
+            >
+              Tinjau
+            </Button>
+          }
+        >
+          Tidak ada yang dipasang atau diganti sebelum Anda menyetujuinya.
+        </Notice>
+      )}
 
       {scripts.length === 0 ? (
         <EmptyState
@@ -260,7 +287,7 @@ export default function Library() {
 }
 
 function ScriptRow({
-  row: {script: s, safety, attention, lastRun, here},
+  row: {script: s, safety, attention, lastRun, here, landcat},
   selecting,
   selected,
   onSelect,
@@ -304,6 +331,16 @@ function ScriptRow({
             {here ? <span className="font-medium text-accent">This page</span> : patternSite(s.urlPattern)}
           </span>
           {!s.enabled && <span className="text-[12px] text-muted">· Off</span>}
+          {landcat === 'update' && (
+            <Badge tone="accent" icon={RefreshCw}>
+              Pembaruan tersedia
+            </Badge>
+          )}
+          {landcat === 'withdrawn' && (
+            <Badge tone="neutral" icon={ArchiveX}>
+              Tidak lagi ditugaskan
+            </Badge>
+          )}
         </div>
         {(attention.some((a) => a !== 'Changes website data') || lastRun) && (
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">

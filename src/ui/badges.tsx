@@ -1,5 +1,5 @@
 import React from 'react'
-import {Ban, Check, CircleSlash, Clock, FlaskConical, Loader2, PenLine, ShieldAlert, ShieldCheck, ShieldQuestion, SkipForward, X} from 'lucide-react'
+import {Ban, Check, Link2, CircleSlash, Clock, FlaskConical, Loader2, PenLine, ShieldAlert, ShieldCheck, ShieldQuestion, SkipForward, X} from 'lucide-react'
 import type {Safety} from '../lib/safety'
 import type {RunStatus, SourceTrust} from '../lib/types'
 
@@ -86,7 +86,13 @@ const TRUST: Record<SourceTrust, {tone: Tone; icon: typeof Clock; label: string;
   signed: {tone: 'ok', icon: ShieldCheck, label: 'Signed', title: 'Catalog signature verified with a key you configured.'},
   allowlisted: {tone: 'accent', icon: ShieldCheck, label: 'Trusted origin', title: 'From an origin you marked as trusted. Not signed.'},
   unsigned: {tone: 'err', icon: ShieldAlert, label: 'Unsigned', title: 'Origin and integrity are not verified. Review the code before running.'},
-  'local-dev': {tone: 'neutral', icon: ShieldQuestion, label: 'Local dev', title: 'From a localhost development server.'}
+  'local-dev': {tone: 'neutral', icon: ShieldQuestion, label: 'Local dev', title: 'From a localhost development server.'},
+  paired: {
+    tone: 'accent',
+    icon: Link2,
+    label: 'Akun LandCat',
+    title: 'Dari pustaka akun LandCat yang terhubung. SHA-256 setiap skrip diperiksa; tetap ditinjau sebelum dipasang.'
+  }
 }
 
 export function TrustBadge({trust}: {trust: SourceTrust}) {

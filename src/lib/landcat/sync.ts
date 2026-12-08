@@ -1,0 +1,161 @@
+// Library sync: turn `GET library` into offers against the local library.
+//
+// Sync only ever *offers*. A new script is "available" until the user reviews
+// and installs it; a new version of an installed script is "Pembaruan
+// tersedia" and the installed version keeps running until the user accepts
+// the diff; a script that left the library is "Tidak lagi ditugaskan" and is
+// never deleted by sync. Installing goes through the ordinary import review
+// (`ImportCandidate` → `installCandidate`), which keeps auto-run off.
+
+import {sha256Hex} from '../hash'
+import {entryProblems, type ImportCandidate} from '../import-scripts'
+import type {Script} from '../types'
+import {API_PREFIX} from './api'
+import type {LibraryScript, LibrarySnapshot} from './store'
+
+export const LIBRARY_LIMITS = {maxScripts: 100} as const
+
+/** Source URL recorded on scripts installed from a paired account. */
+export function libraryUrl(origin: string): string {
+  return new URL(API_PREFIX + 'library', origin).href
+}
+
+/** A script installed from the library of the account paired at `origin`. */
+export function isManagedScript(s: Script, origin?: string | null): boolean {
+  if (s.source.kind !== 'remote' || s.source.trust !== 'paired' || !s.source.remoteId) return false
+  if (!origin) return true
+  try {
+    return new URL(s.source.url).origin === origin
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Sorted `id.version` pairs joined by `,` — the same key the server computes
+ * for what an account should hold. Plain string sort, like the server.
+ */
+export function revisionKey(items: ReadonlyArray<{id: string | number; version: string | number}>): string {
+  return items
+    .map((i) => `${i.id}.${i.version}`)
+    .sort()
+    .join(',')
+}
+
+/** What this device actually holds: installed (therefore approved) managed scripts. */
+export function heldRevision(installed: Script[], origin: string): string {
+  return revisionKey(
+    installed
+      .filter((s) => isManagedScript(s, origin))
+      .map((s) => ({id: (s.source as {remoteId: string}).remoteId, version: (s.source as {version?: string}).version ?? '0'}))
+  )
+}
+
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : typeof v === 'number' ? String(v) : '')
+
+/**
+ * Parse the library response and check every script's code against its
+ * SHA-256. Mismatches are returned separately and never offered.
+ */
+export async function verifyLibrary(raw: unknown, origin: string, now = Date.now()): Promise<LibrarySnapshot> {
+  if (!raw || typeof raw !== 'object' || !Array.isArray((raw as {scripts?: unknown}).scripts)) throw new Error('INVALID_RESPONSE')
+  const body = raw as {publisher?: unknown; revision?: unknown; minVersion?: unknown; scripts: unknown[]}
+  const publisher = str(body.publisher, 120) || 'LandCat'
+  const scripts: LibraryScript[] = []
+  const rejected: LibrarySnapshot['rejected'] = []
+  for (const item of body.scripts.slice(0, LIBRARY_LIMITS.maxScripts)) {
+    if (!item || typeof item !== 'object') continue
+    const r = item as Record<string, unknown>
+    const id = str(r.id, 64)
+    const code = typeof r.code === 'string' ? r.code : ''
+    if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) continue
+    const entry: LibraryScript = {
+      id,
+      name: str(r.name, 120).trim() || `Skrip ${id}`,
+      description: str(r.description, 1000),
+      urlPattern: str(r.urlPattern, 500).trim(),
+      code,
+      version: str(r.version, 32) || '0',
+      sha256: str(r.sha256, 64).toLowerCase(),
+      publisher: str(r.publisher, 120) || publisher,
+      updatedAt: str(r.updatedAt, 64)
+    }
+    if ((await sha256Hex(code)) !== entry.sha256) {
+      rejected.push({id, name: entry.name, code: 'HASH_MISMATCH'})
+      continue
+    }
+    scripts.push(entry)
+  }
+  return {
+    origin,
+    fetchedAt: now,
+    publisher,
+    revision: str(body.revision, 4000),
+    minVersion: str(body.minVersion, 32) || null,
+    scripts,
+    rejected
+  }
+}
+
+export type OfferStatus = 'new' | 'update' | 'current'
+
+export type Offer = {entry: LibraryScript; status: OfferStatus; existing: Script | null}
+
+export type LibraryDiff = {
+  offers: Offer[]
+  /** Installed managed scripts that are no longer in the library. */
+  withdrawn: Script[]
+  newCount: number
+  updateCount: number
+}
+
+/**
+ * Compare a verified library with the installed scripts. Matching is by
+ * server id (+ version and content hash), never by name. Scripts whose hash
+ * did not verify are neither offered nor reported as withdrawn.
+ */
+export function diffLibrary(snapshot: LibrarySnapshot, installed: Script[]): LibraryDiff {
+  const managed = installed.filter((s) => isManagedScript(s, snapshot.origin))
+  const byId = new Map<string, Script>()
+  for (const s of managed) if (s.source.kind === 'remote' && s.source.remoteId && !byId.has(s.source.remoteId)) byId.set(s.source.remoteId, s)
+  const offers: Offer[] = snapshot.scripts.map((entry) => {
+    const existing = byId.get(entry.id) ?? null
+    if (!existing) return {entry, status: 'new' as const, existing}
+    const version = existing.source.kind === 'remote' ? existing.source.version : undefined
+    const same = version === entry.version && existing.contentHash === entry.sha256
+    return {entry, status: same ? ('current' as const) : ('update' as const), existing}
+  })
+  const present = new Set([...snapshot.scripts.map((s) => s.id), ...snapshot.rejected.map((r) => r.id)])
+  const withdrawn = managed.filter((s) => s.source.kind === 'remote' && !present.has(s.source.remoteId!))
+  return {
+    offers,
+    withdrawn,
+    newCount: offers.filter((o) => o.status === 'new').length,
+    updateCount: offers.filter((o) => o.status === 'update').length
+  }
+}
+
+/** An offer as an import candidate, so it goes through the ordinary review screen. */
+export function offerToCandidate(offer: Offer, origin: string): ImportCandidate {
+  const e = offer.entry
+  const entry = {
+    remoteId: e.id,
+    name: e.name,
+    description: e.description,
+    urlPattern: e.urlPattern,
+    code: e.code,
+    publisher: e.publisher,
+    version: e.version,
+    updatedAt: e.updatedAt
+  }
+  return {
+    entry,
+    sourceUrl: libraryUrl(origin),
+    trust: 'paired',
+    contentHash: e.sha256,
+    sizeBytes: new TextEncoder().encode(e.code).length,
+    status: offer.status === 'new' ? 'new' : offer.status === 'update' ? 'update' : 'identical',
+    existing: offer.existing,
+    problems: entryProblems(entry)
+  }
+}

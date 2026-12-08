@@ -16,6 +16,7 @@ import {Avatar, Disclosure} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
 import {exportScripts} from '../download'
 import {useNav} from '../nav'
+import {LandcatAccountPanel} from './LandcatAccount'
 
 function Section({title, description, children}: {title: string; description?: string; children: React.ReactNode}) {
   const id = useId()
@@ -175,6 +176,10 @@ export default function Settings() {
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} aria-hidden="true" tabIndex={-1} />
         </div>
         <p className="m-0 text-[12px] leading-snug text-muted">Everything you import is shown for review before it’s installed.</p>
+      </Section>
+
+      <Section title="Akun LandCat" description="Skrip yang ditugaskan kepada Anda di LandCat, ditawarkan untuk ditinjau.">
+        <LandcatAccountPanel />
       </Section>
 
       <Section title="Account">

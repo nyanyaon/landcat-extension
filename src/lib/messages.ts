@@ -1,6 +1,7 @@
 // Typed runtime messages between UI surfaces and the background worker.
 
 import type {EntitlementStatus, RedeemResult} from './entitlement/types'
+import type {PairingState} from './landcat/store'
 import type {RunRecord, RunTrigger} from './types'
 
 export type DraftCode = {name: string; code: string; urlPattern: string; timeoutMs?: number}
@@ -26,6 +27,13 @@ export type Message =
   | {type: 'entitlement:status'}
   | {type: 'entitlement:redeem'; code: string}
   | {type: 'openSidebar'}
+  // LandCat account link (extension pages only).
+  | {type: 'landcat:pairing'}
+  | {type: 'landcat:pair-manual'; code: string; origin: string}
+  | {type: 'landcat:confirm'}
+  | {type: 'landcat:cancel'}
+  | {type: 'landcat:sync'}
+  | {type: 'landcat:disconnect'}
 
 /** Background → content script. */
 export type TabMessage = {
@@ -43,7 +51,14 @@ export type MessageResponse<M extends Message> = M extends {type: 'run:start'} |
       ? EntitlementStatus
       : M extends {type: 'entitlement:redeem'}
         ? RedeemResult
-        : void
+        : M extends {type: 'landcat:pairing'}
+          ? PublicPairing | null
+          : void
+
+export type PublicPairing = Omit<PairingState, 'codeVerifier'>
+
+/** Background → extension pages when the pairing in progress changes. */
+export type PairingBroadcast = {type: 'landcat:pairing-changed'; pairing: PublicPairing | null}
 
 export async function send<M extends Message>(message: M): Promise<MessageResponse<M>> {
   const res = await chrome.runtime.sendMessage(message)
