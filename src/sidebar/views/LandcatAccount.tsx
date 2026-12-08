@@ -6,6 +6,7 @@ import {CheckCircle2, CircleSlash, Clock, KeyRound, Link2, Loader2, RefreshCw, T
 import {readBuildConfig} from '../../lib/config'
 import {send, type PublicPairing} from '../../lib/messages'
 import {normalizePairingCode, PAIRING_TTL_MS, splitPairingCode} from '../../lib/landcat/pairing'
+import {requestLandcatConsent} from '../../lib/landcat/consent'
 import {offerToCandidate, type LibraryDiff} from '../../lib/landcat/sync'
 import type {LibrarySnapshot, LinkState} from '../../lib/landcat/store'
 import {updateSettings} from '../../lib/settings'
@@ -37,6 +38,8 @@ export function describeLinkError(code: string | null | undefined): string {
     case 'PKCE_MISMATCH':
     case 'INVALID_CHALLENGE':
       return 'Verifikasi perangkat gagal. Mulai lagi dari halaman Extension Saya di LandCat.'
+    case 'CONSENT_REQUIRED':
+      return 'Firefox belum mengizinkan extension mengirim data ke LandCat. Pilih Hubungkan dan izinkan, atau aktifkan di about:addons → LandCat → Izin.'
     case 'NOT_VERIFIED':
       return 'Akun LandCat ini belum diverifikasi admin Kantah.'
     case 'NETWORK':
@@ -57,7 +60,7 @@ export function describeLinkError(code: string | null | undefined): string {
   }
 }
 
-const RETRYABLE = new Set(['NETWORK', 'TIMEOUT', 'INVALID_RESPONSE'])
+const RETRYABLE = new Set(['NETWORK', 'TIMEOUT', 'INVALID_RESPONSE', 'CONSENT_REQUIRED'])
 const retryable = (code: string | null) => !!code && (RETRYABLE.has(code) || /^HTTP_5\d\d$/.test(code))
 
 export function formatAgoId(at: number | null, now = Date.now()): string {
@@ -137,6 +140,11 @@ function ManualCodeForm({onCancel}: {onCancel: () => void}) {
       setError('Periksa lagi: kode berisi 6 karakter, misalnya K7Q-4M9, dan tidak pernah memakai 0, 1, 2, 5, 8, B, I, L, O, S, atau Z.')
       return
     }
+    // First await in the handler: Firefox only shows the consent prompt for a user gesture.
+    if (!(await requestLandcatConsent())) {
+      setError(describeLinkError('CONSENT_REQUIRED'))
+      return
+    }
     setError(undefined)
     setBusy(true)
     try {
@@ -208,6 +216,11 @@ function PairingFlow({pairing}: {pairing: PublicPairing}) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const act = async (type: 'landcat:confirm' | 'landcat:cancel') => {
+    // First await in the handler: Firefox only shows the consent prompt for a user gesture.
+    if (type === 'landcat:confirm' && !(await requestLandcatConsent())) {
+      toast('err', describeLinkError('CONSENT_REQUIRED'))
+      return
+    }
     setBusy(true)
     try {
       await send({type})
@@ -316,6 +329,11 @@ function Connected({link, snapshot, diff}: {link: LinkState; snapshot: LibrarySn
   const installed = diff ? diff.offers.filter((o) => o.existing).length : 0
 
   async function sync() {
+    // A consent revoked in about:addons is asked for again here, on a user gesture.
+    if (!(await requestLandcatConsent())) {
+      toast('err', describeLinkError('CONSENT_REQUIRED'))
+      return
+    }
     setSyncing(true)
     try {
       await send({type: 'landcat:sync'})
@@ -361,7 +379,7 @@ function Connected({link, snapshot, diff}: {link: LinkState; snapshot: LibrarySn
           role="alert"
           title="Sinkron gagal"
           action={
-            <Button size="sm" onClick={sync} disabled={syncing}>
+            <Button size="sm" onClick={() => void sync()} disabled={syncing}>
               <RefreshCw aria-hidden="true" className={syncing ? 'motion-safe:animate-spin' : ''} />
               Coba lagi
             </Button>
@@ -407,7 +425,7 @@ function Connected({link, snapshot, diff}: {link: LinkState; snapshot: LibrarySn
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={sync} disabled={syncing}>
+        <Button onClick={() => void sync()} disabled={syncing}>
           <RefreshCw aria-hidden="true" className={syncing ? 'motion-safe:animate-spin' : ''} />
           {syncing ? 'Menyinkronkan…' : 'Sinkron sekarang'}
         </Button>

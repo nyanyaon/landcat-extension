@@ -5,6 +5,8 @@
 // `{error: {code, message}}`; everything else is mapped to a short uppercase
 // code (`NETWORK`, `TIMEOUT`, `HTTP_502`, `INVALID_RESPONSE`).
 
+import {hasLandcatConsent} from './consent'
+
 export const API_PREFIX = '/api/extension/v1/'
 const TIMEOUT_MS = 15_000
 /** A library of 100 scripts at the 200 000-character limit fits comfortably. */
@@ -37,6 +39,9 @@ export type ApiRequest = {
 const CODE_RE = /^[A-Z][A-Z0-9_]{1,47}$/
 
 export async function callApi<T>(origin: string, path: string, req: ApiRequest = {}): Promise<T> {
+  if (!(await hasLandcatConsent())) {
+    throw new LinkApiError(0, 'CONSENT_REQUIRED', 'Firefox belum mengizinkan extension mengirim data ke LandCat.')
+  }
   const headers: Record<string, string> = {Accept: 'application/json'}
   if (req.body !== undefined) headers['Content-Type'] = 'application/json'
   if (req.accessToken) headers.Authorization = `Bearer ${req.accessToken}`
