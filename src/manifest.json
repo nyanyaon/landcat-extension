@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/chrome-manifest.json",
   "chromium:manifest_version": 3,
   "firefox:manifest_version": 2,
-  "version": "3.1.0",
+  "version": "3.2.0",
   "name": "LandCat",
   "description": "Land Administrator Catalyst — run reviewed automation scripts on ATR/BPN pages and other sites you allow. Local-first.",
   "author": "nyanyaon",
