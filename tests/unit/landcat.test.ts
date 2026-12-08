@@ -10,6 +10,7 @@ const {summarizeRun, sanitizeQueued, runBatches, hostnameOnly, shouldShareRuns, 
 const {createTokenManager, DeviceRevokedError} = await import('../../src/lib/landcat/tokens')
 const {parseBridgeRequest, isAllowedBridgeOrigin, originOf, bridgeReply} = await import('../../src/lib/landcat/bridge')
 const {landcatOriginsFrom, LANDCAT_PRODUCTION_ORIGINS, LANDCAT_DEV_ORIGIN} = await import('../../src/lib/config')
+const {requestLandcatConsent, hasLandcatConsent, LANDCAT_DATA_COLLECTION} = await import('../../src/lib/landcat/consent')
 type Script = import('../../src/lib/types').Script
 type RunRecord = import('../../src/lib/types').RunRecord
 type LinkState = import('../../src/lib/landcat/store').LinkState
@@ -455,5 +456,37 @@ describe('LandCat origins config', () => {
     }
     expect(manifest['chromium:permissions']).toContain('alarms')
     expect(manifest['firefox:permissions']).toContain('alarms')
+  })
+})
+
+describe('Firefox data-collection consent', () => {
+  const api = (granted: boolean | Error) => {
+    const answer = () => (granted instanceof Error ? Promise.reject(granted) : Promise.resolve(granted))
+    return {request: vi.fn(answer), contains: vi.fn(answer)}
+  }
+
+  it('asks for exactly the declared optional categories', async () => {
+    const a = api(true)
+    expect(await requestLandcatConsent(a)).toBe(true)
+    expect(a.request).toHaveBeenCalledWith({data_collection: [...LANDCAT_DATA_COLLECTION]})
+  })
+
+  it('reports a declined or revoked consent', async () => {
+    expect(await requestLandcatConsent(api(false))).toBe(false)
+    expect(await hasLandcatConsent(api(false))).toBe(false)
+  })
+
+  it('does not block where the API is absent or unsupported (Chromium, old Firefox)', async () => {
+    expect(await requestLandcatConsent(null)).toBe(true)
+    expect(await hasLandcatConsent(null)).toBe(true)
+    expect(await requestLandcatConsent(api(new TypeError('unknown data_collection')))).toBe(true)
+  })
+
+  it('the manifest declares no required collection and the same optional categories', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../../src/manifest.json', import.meta.url), 'utf8'))
+    const gecko = manifest['firefox:browser_specific_settings'].gecko
+    expect(gecko.data_collection_permissions.required).toEqual(['none'])
+    expect([...gecko.data_collection_permissions.optional].sort()).toEqual([...LANDCAT_DATA_COLLECTION].sort())
+    expect(parseFloat(gecko.strict_min_version)).toBeGreaterThanOrEqual(140)
   })
 })

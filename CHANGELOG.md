@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.2 — 2026-12-08
+
+- **Firefox data-collection consent.** The manifest declared `data_collection_permissions: {required: ["none"]}` although a paired extension sends account-linked data to LandCat. It now keeps `required: ["none"]` (the extension works without an account) and declares `optional: ["personallyIdentifyingInfo", "browsingActivity", "technicalAndInteraction"]`, matching the LandCat privacy policy (`/privacy?lang=en`) and the Chrome Web Store disclosure. Firefox asks for them when the user presses **Hubungkan**, **Coba lagi**, a manual code, or **Sinkron sekarang** (first `await` in the click handler, so the prompt has its user gesture). Declining stops pairing with `CONSENT_REQUIRED`; `callApi` checks consent before every request, so revoking it in about:addons stops all traffic to LandCat. Chromium has no such API and is unchanged.
+- **Firefox minimum version 140** (`strict_min_version`), the first with built-in data consent; current ESR.
+- **Tests:** consent request/decline/revoke/unsupported, and manifest ↔ `LANDCAT_DATA_COLLECTION` agreement.
+
 ## 3.4.1 — 2026-12-08
 
 - **Store builds without development hosts.** New `pnpm build:store:chrome`, `build:store:edge` and `build:store:firefox` build as usual, then `tools/strip-dev-hosts.mjs` removes `localhost` / `127.0.0.1` / `[::1]` from the built manifest (permissions, host permissions, `externally_connectable`, content-script and web-accessible-resource matches) and fails if any remain. `src/manifest.json` keeps localhost, so `pnpm dev`, `build:chrome` and the E2E tests are unchanged. Release zips are built from the store builds.
