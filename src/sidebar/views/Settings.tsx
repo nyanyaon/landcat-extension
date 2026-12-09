@@ -1,21 +1,16 @@
-import React, {useId, useRef, useState} from 'react'
-import {Copy, Download, FileUp, LogOut, Monitor, Moon, Sun, Upload} from 'lucide-react'
-import {auth} from '../../lib/auth'
-import {parseBundle} from '../../lib/bundle'
-import {validateSourceUrl} from '../../lib/import-scripts'
+import React, {useId, useState} from 'react'
+import {Copy, Monitor, Moon, Sun, Upload} from 'lucide-react'
 import {DIAGNOSTICS_KEY} from '../../lib/diagnostics'
 import {send} from '../../lib/messages'
 import {updateSettings} from '../../lib/settings'
 import type {Settings as SettingsT, ThemePreference} from '../../lib/types'
 import {Badge} from '../../ui/badges'
 import Button from '../../ui/Button'
-import {SelectField, TextAreaField, TextField, Toggle} from '../../ui/Field'
-import {useConfirm} from '../../ui/Dialog'
-import {useAccount, useEntitlement, useScripts, useSettings} from '../../ui/hooks'
-import {Avatar, Disclosure} from '../../ui/kit'
+import {SelectField, TextField, Toggle} from '../../ui/Field'
+import {useEntitlement, useScripts, useSettings} from '../../ui/hooks'
+import {Disclosure} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
 import {exportScripts} from '../download'
-import {useNav} from '../nav'
 import {LandcatAccountPanel} from './LandcatAccount'
 
 function Section({title, description, children}: {title: string; description?: string; children: React.ReactNode}) {
@@ -42,23 +37,9 @@ const THEMES: Array<{value: ThemePreference; label: string; icon: typeof Sun}> =
 export default function Settings() {
   const {settings, loaded} = useSettings()
   const {value: scripts} = useScripts()
-  const nav = useNav()
   const toast = useToast()
-  const fileRef = useRef<HTMLInputElement>(null)
   const save = async (patch: Partial<SettingsT>) => {
     await updateSettings(patch)
-  }
-
-  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    try {
-      const preview = await parseBundle(await file.text(), scripts)
-      nav.go({kind: 'bundle', preview, fileName: file.name})
-    } catch (err) {
-      toast('err', err instanceof Error ? err.message : String(err))
-    }
   }
 
   if (!loaded) return <div className="h-20 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />
@@ -159,37 +140,20 @@ export default function Settings() {
         )}
       </Section>
 
-      <Section title="Imports" description="Add scripts shared by your office, or move your library between browsers.">
-        <div className="flex flex-col gap-2">
-          <Button onClick={() => nav.go({kind: 'import'})} className="justify-start">
-            <Download aria-hidden="true" />
-            Import from a link
-          </Button>
-          <Button onClick={() => fileRef.current?.click()} className="justify-start">
-            <FileUp aria-hidden="true" />
-            Import from a file
-          </Button>
-          <Button onClick={() => exportScripts(scripts)} disabled={scripts.length === 0} className="justify-start">
-            <Upload aria-hidden="true" />
-            Export all scripts ({scripts.length})
-          </Button>
-          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} aria-hidden="true" tabIndex={-1} />
-        </div>
-        <p className="m-0 text-[12px] leading-snug text-muted">Everything you import is shown for review before it’s installed.</p>
-      </Section>
-
-      <Section title="Akun LandCat" description="Skrip yang ditugaskan kepada Anda di LandCat, ditawarkan untuk ditinjau.">
+      <Section title="Akun LandCat" description="Satu-satunya sumber skrip: yang ditugaskan Kantah kepada Anda di LandCat web, ditawarkan untuk ditinjau.">
         <LandcatAccountPanel />
       </Section>
 
-      <Section title="Account">
-        <AccountPanel />
+      <Section title="Library" description="Keep a copy of your installed scripts for your records.">
+        <Button onClick={() => exportScripts(scripts)} disabled={scripts.length === 0} className="justify-start">
+          <Upload aria-hidden="true" />
+          Export all scripts ({scripts.length})
+        </Button>
+        <p className="m-0 text-[12px] leading-snug text-muted">An export can’t be imported back. Scripts are installed only from your LandCat account.</p>
+        <RunsSummary />
       </Section>
 
       <Disclosure summary="Advanced" hint="for administrators">
-        <h4 className="m-0 text-[13px] font-semibold">Trusted sources</h4>
-        <TrustedOrigins settings={settings} />
-        <div className="h-px bg-border" />
         <h4 className="m-0 text-[13px] font-semibold">Run credits</h4>
         <EntitlementPanel />
         <div className="h-px bg-border" />
@@ -217,57 +181,14 @@ export default function Settings() {
   )
 }
 
-function AccountPanel() {
-  const {account, loaded} = useAccount()
+function RunsSummary() {
   const status = useEntitlement()
-  const nav = useNav()
-  const confirm = useConfirm()
-  const toast = useToast()
-  if (!loaded) return <div className="h-10 animate-pulse rounded-lg bg-surface-2" />
+  if (!status) return <div className="h-6 animate-pulse rounded-lg bg-surface-2" />
   return (
-    <div className="flex flex-col gap-3">
-      {account ? (
-        <div className="flex items-center gap-3">
-          <Avatar name={account.name} size={36} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[13.5px] font-semibold">{account.name}</span>
-            <span className="truncate text-[12px] text-muted">
-              {account.email} · {account.method === 'google' ? 'Google' : 'Email'}
-            </span>
-          </div>
-          <Button
-            size="sm"
-            onClick={async () => {
-              if (!(await confirm({title: 'Sign out?', body: 'Your scripts stay in this browser. You’ll need to sign in again to create new ones.', confirmLabel: 'Sign out'})))
-                return
-              await auth.signOut()
-              toast('ok', 'Signed out.')
-            }}
-          >
-            <LogOut aria-hidden="true" />
-            Sign out
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          <p className="m-0 text-[13px] leading-relaxed text-muted">
-            You’re using LandCat without an account. Installed scripts work fully. Sign in to create your own scripts and sync them across devices.
-          </p>
-          <Button variant="primary" className="self-start" onClick={() => nav.go({kind: 'signin'})}>
-            Sign in
-          </Button>
-        </div>
-      )}
-      {auth.isStub && (
-        <p className="m-0 text-[12px] leading-snug text-muted">Preview: accounts are local to this device until the LandCat account service is connected. Nothing is synced yet.</p>
-      )}
-      {status && (
-        <div className="flex items-center gap-2 border-t border-border pt-3 text-[12.5px]">
-          <span className="text-muted">Runs</span>
-          <span className="font-medium">{status.kind === 'free' ? 'Free' : status.label}</span>
-          {status.metered && status.balance != null && <Badge tone="accent">{status.balance} remaining</Badge>}
-        </div>
-      )}
+    <div className="flex items-center gap-2 text-[12.5px]">
+      <span className="text-muted">Runs</span>
+      <span className="font-medium">{status.kind === 'free' ? 'Free' : status.label}</span>
+      {status.metered && status.balance != null && <Badge tone="accent">{status.balance} remaining</Badge>}
     </div>
   )
 }
@@ -322,45 +243,5 @@ function EntitlementPanel() {
         </form>
       )}
     </div>
-  )
-}
-
-function TrustedOrigins({settings}: {settings: SettingsT}) {
-  const toast = useToast()
-  const [origins, setOrigins] = useState(settings.trustedOrigins.join('\n'))
-  const [error, setError] = useState<string | undefined>()
-
-  async function onSave(e: React.FormEvent) {
-    e.preventDefault()
-    const originList: string[] = []
-    let next: string | undefined
-    for (const line of origins.split('\n').map((l) => l.trim()).filter(Boolean)) {
-      try {
-        originList.push(validateSourceUrl(line).origin)
-      } catch {
-        next = `“${line}” is not an https:// origin.`
-      }
-    }
-    setError(next)
-    if (next) return
-    await updateSettings({trustedOrigins: originList})
-    toast('ok', 'Trusted origins saved.')
-  }
-
-  return (
-    <form onSubmit={onSave} className="flex flex-col gap-2.5">
-      <TextAreaField
-        label="Trusted origins"
-        value={origins}
-        onValue={setOrigins}
-        error={error}
-        className="min-h-[56px] font-mono text-[12px]"
-        placeholder="https://scripts.your-office.example"
-        hint="One per line. Scripts imported from these origins are labelled “Trusted origin” instead of “Unsigned”. They are still reviewed before install."
-      />
-      <Button type="submit" size="sm" className="self-start">
-        Save trusted origins
-      </Button>
-    </form>
   )
 }

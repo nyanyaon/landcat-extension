@@ -2,7 +2,7 @@
 // request, and the run:start / run:cancel messages.
 
 import {uuid} from '../lib/hash'
-import {send, type DraftCode} from '../lib/messages'
+import {send} from '../lib/messages'
 import {isBroadPattern, matchesUrlPattern, originPermissionPattern} from '../lib/url-match'
 import type {RunRecord} from '../lib/types'
 import type {TargetTab} from './hooks'
@@ -39,10 +39,9 @@ export function requestHostAccess(target: TargetTab): Promise<boolean> {
 }
 
 export type StartArgs = {
-  trigger: 'sidebar' | 'popup' | 'editor-test'
+  trigger: 'sidebar' | 'popup'
   target: TargetTab
   scriptId?: string
-  draft?: DraftCode
   dryRun?: boolean
 }
 
@@ -56,7 +55,6 @@ export function startRun(args: StartArgs): {runId: string; done: Promise<RunReco
       tabId: args.target.tabId,
       expectedUrl: args.target.url,
       scriptId: args.scriptId,
-      draft: args.draft,
       dryRun: args.dryRun
     }
   })

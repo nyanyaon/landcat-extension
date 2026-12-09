@@ -33,6 +33,8 @@ export const ErrorCode = {
   IMPORT_NETWORK: 'IMPORT_NETWORK',
   IMPORT_FORMAT: 'IMPORT_FORMAT',
   SIGNATURE_INVALID: 'SIGNATURE_INVALID',
+  /** A write tried to add or change script code that did not come from the paired LandCat account. */
+  NOT_FROM_LANDCAT: 'NOT_FROM_LANDCAT',
   STORAGE: 'STORAGE',
   UNKNOWN: 'UNKNOWN'
 } as const

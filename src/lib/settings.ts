@@ -12,7 +12,6 @@ export const DEFAULT_SETTINGS: Settings = {
   historyLimit: 100,
   onboardingCompleted: false,
   theme: 'light',
-  trustedOrigins: [],
   shareRunSummaries: true
 }
 
@@ -32,9 +31,6 @@ export function normalizeSettings(raw: unknown): Settings {
     historyLimit: clamp(v.historyLimit, 10, 500, d.historyLimit),
     onboardingCompleted: v.onboardingCompleted === true,
     theme: v.theme === 'dark' || v.theme === 'system' ? v.theme : 'light',
-    trustedOrigins: Array.isArray(v.trustedOrigins)
-      ? v.trustedOrigins.filter((o): o is string => typeof o === 'string').slice(0, 50)
-      : [],
     shareRunSummaries: v.shareRunSummaries !== false
   }
 }

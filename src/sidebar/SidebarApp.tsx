@@ -1,29 +1,22 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react'
-import {History as HistoryIcon, ListChecks, Settings as SettingsIcon, X} from 'lucide-react'
+import {History as HistoryIcon, Link2, ListChecks, Settings as SettingsIcon, X} from 'lucide-react'
 import iconUrl from '../images/icons/icon-64.png'
 import {dismissMigrationNotices, ensureMigrated, getMigrationNotices, type MigrationNotice} from '../lib/storage'
 import {IconButton} from '../ui/Button'
 import {ConfirmProvider} from '../ui/Dialog'
-import {useAccount, useApplyTheme, usePairing, useSettings, useTargetTab} from '../ui/hooks'
-import {Avatar} from '../ui/kit'
+import {useApplyTheme, useLink, usePairing, useSettings, useTargetTab} from '../ui/hooks'
 import {ToastProvider} from '../ui/Toast'
-import {CreateGateProvider} from './components/CreateGate'
 import {PermitProvider} from './components/RunPermit'
 import TargetBar from './components/TargetBar'
 import {NavContext, TargetContext, useNav, type Nav, type Route, type Tab} from './nav'
-import BundleImport from './views/BundleImport'
-import CreateWizard from './views/CreateWizard'
-import Editor from './views/Editor'
 import History from './views/History'
-import ImportSource from './views/ImportSource'
 import ImportReview from './views/ImportReview'
 import {LandcatAccountView} from './views/LandcatAccount'
 import Library from './views/Library'
-import RestorePoints from './views/RestorePoints'
 import RunView from './views/RunView'
 import ScriptDetail from './views/ScriptDetail'
+import ScriptOptions from './views/ScriptOptions'
 import Settings from './views/Settings'
-import SignIn from './views/SignIn'
 import Welcome from './views/Welcome'
 
 const TABS: Array<{id: Tab; label: string; icon: typeof ListChecks}> = [
@@ -86,7 +79,6 @@ function Shell() {
     <NavContext.Provider value={nav}>
       <TargetContext.Provider value={target}>
         <PermitProvider>
-          <CreateGateProvider>
             <header className="flex h-14 shrink-0 items-center gap-2.5 px-4">
               <img className="size-8 rounded-[9px] border border-border bg-[#f4f1e8] p-[3px]" src={iconUrl} alt="" />
               <div className="flex min-w-0 flex-col leading-tight">
@@ -152,7 +144,6 @@ function Shell() {
                 <View route={route} />
               )}
             </main>
-          </CreateGateProvider>
         </PermitProvider>
       </TargetContext.Provider>
     </NavContext.Provider>
@@ -160,29 +151,17 @@ function Shell() {
 }
 
 function AccountButton() {
-  const {account, loaded} = useAccount()
   const nav = useNav()
-  if (!loaded) return <span className="block h-8 w-16" aria-hidden="true" />
-  if (!account)
-    return (
-      <button
-        type="button"
-        onClick={() => nav.go({kind: 'signin'})}
-        className="h-8 cursor-pointer rounded-lg px-2.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-surface-3/70 hover:text-fg"
-      >
-        Sign in
-      </button>
-    )
+  const {value: link} = useLink()
+  const connected = link?.status === 'connected'
   return (
     <button
       type="button"
-      onClick={() => nav.go({kind: 'tab', tab: 'settings'})}
-      title={`Signed in as ${account.email}`}
-      className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full py-1 pr-2.5 pl-1 text-[12.5px] font-medium hover:bg-surface-3/70"
+      onClick={() => nav.go({kind: 'landcat'})}
+      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-surface-3/70 hover:text-fg"
     >
-      <Avatar name={account.name} size={24} />
-      <span className="max-w-[96px] truncate max-[360px]:sr-only">{account.name}</span>
-      <span className="sr-only">: account settings</span>
+      <Link2 className="size-3.5" aria-hidden="true" />
+      {connected ? 'Akun LandCat' : 'Hubungkan'}
     </button>
   )
 }
@@ -195,24 +174,14 @@ function View({route}: {route: Route}) {
       return <Library />
     case 'script':
       return <ScriptDetail key={route.id} id={route.id} />
-    case 'edit':
-      return <Editor key={route.draft.id ?? 'new'} draft={route.draft} />
-    case 'create':
-      return <CreateWizard />
-    case 'signin':
-      return <SignIn next={route.next} />
+    case 'options':
+      return <ScriptOptions key={route.id} id={route.id} />
     case 'run':
       return <RunView runId={route.runId} title={route.title} />
     case 'record':
       return <RunView runId={route.id} title="" />
-    case 'import':
-      return <ImportSource />
     case 'review':
       return <ImportReview candidates={route.candidates} origin={route.origin} />
-    case 'bundle':
-      return <BundleImport preview={route.preview} fileName={route.fileName} />
-    case 'restore':
-      return <RestorePoints script={route.script} />
     case 'landcat':
       return <LandcatAccountView />
   }

@@ -9,6 +9,13 @@
 // Migration v1 → v2 is automatic and idempotent. Auto-run is switched OFF for
 // every migrated script (it now requires explicit confirmation) and a notice
 // is recorded so the UI can tell the user.
+//
+// Since 3.5.0 LandCat web is the only source of script code (ADR-0012). The
+// one write that adds or changes code, `saveScript`, accepts only scripts
+// released to the paired account (`source.trust === 'paired'`); everything a
+// user may change locally (on/off, favourite, tags, time limit, auto-run) goes
+// through `patchScripts`. Scripts installed before 3.5.0 from elsewhere stay
+// and keep running, but nothing can add more or change their code.
 
 import {LandCatError, ErrorCode} from './errors'
 import {sha256Hex, uuid} from './hash'
@@ -19,9 +26,7 @@ import type {Script, ScriptDraft} from './types'
 export const SCRIPTS_KEY = 'landcat_scripts'
 export const SCHEMA_KEY = 'landcat_schema_version'
 export const NOTICES_KEY = 'landcat_migration_notices'
-export const RESTORE_KEY = 'landcat_restore_points'
 export const CURRENT_SCHEMA = 2
-const MAX_RESTORE_POINTS = 5
 
 const lock = new Mutex()
 
@@ -35,11 +40,6 @@ export class ValidationError extends LandCatError {
 
 export type MigrationNotice = {at: number; message: string}
 
-export type RestorePoint = {
-  savedAt: number
-  reason: string
-  script: Script
-}
 
 async function readRaw(): Promise<unknown[]> {
   const r = await chrome.storage.local.get(SCRIPTS_KEY)
@@ -93,7 +93,7 @@ export function ensureMigrated(): Promise<void> {
     if (autoRunDisabled > 0) {
       notices.push({
         at: Date.now(),
-        message: `Auto-run was turned off for ${autoRunDisabled} script(s) during the upgrade. Auto-run now needs a specific URL pattern and your confirmation — re-enable it from the script editor.`
+        message: `Auto-run was turned off for ${autoRunDisabled} script(s) during the upgrade. Auto-run now needs a specific URL pattern and your confirmation — re-enable it in the script's Run options.`
       })
     }
     if (scrollFixed > 0) {
@@ -126,31 +126,20 @@ export async function dismissMigrationNotices(): Promise<void> {
   await chrome.storage.local.set({[NOTICES_KEY]: []})
 }
 
-async function pushRestorePoint(script: Script, reason: string): Promise<void> {
-  const r = await chrome.storage.local.get(RESTORE_KEY)
-  const all = (r[RESTORE_KEY] && typeof r[RESTORE_KEY] === 'object' ? r[RESTORE_KEY] : {}) as Record<string, RestorePoint[]>
-  const list = Array.isArray(all[script.id]) ? all[script.id] : []
-  list.unshift({savedAt: Date.now(), reason, script})
-  all[script.id] = list.slice(0, MAX_RESTORE_POINTS)
-  await chrome.storage.local.set({[RESTORE_KEY]: all})
-}
-
-export async function getRestorePoints(id: string): Promise<RestorePoint[]> {
-  const r = await chrome.storage.local.get(RESTORE_KEY)
-  const all = (r[RESTORE_KEY] && typeof r[RESTORE_KEY] === 'object' ? r[RESTORE_KEY] : {}) as Record<string, RestorePoint[]>
-  return Array.isArray(all[id]) ? all[id] : []
-}
-
-export type SaveOptions = {
-  /** Store the previous version as a restore point before overwriting. */
-  restorePoint?: string
+/** Released to the paired LandCat account: the only code this extension accepts. */
+export function isFromLandcat(source: ScriptDraft['source']): boolean {
+  return !!source && source.kind === 'remote' && source.trust === 'paired' && !!source.remoteId
 }
 
 /**
- * Create or update a script. Validates input, bumps `revision` when code or
- * pattern change, and recomputes the content hash.
+ * Install or update a script released to the paired LandCat account. Refuses
+ * any other source. Validates input, bumps `revision` when code or pattern
+ * change, and recomputes the content hash.
  */
-export function saveScript(draft: ScriptDraft, opts: SaveOptions = {}): Promise<Script> {
+export function saveScript(draft: ScriptDraft): Promise<Script> {
+  if (!isFromLandcat(draft.source)) {
+    return Promise.reject(new LandCatError(ErrorCode.NOT_FROM_LANDCAT, 'Scripts can only be installed from your LandCat account.'))
+  }
   const errors = validateDraft(draft)
   if (hasErrors(errors)) return Promise.reject(new ValidationError(errors))
   return lock.run(async () => {
@@ -162,7 +151,6 @@ export function saveScript(draft: ScriptDraft, opts: SaveOptions = {}): Promise<
     if (idx >= 0) {
       const prev = scripts[idx]
       const changed = prev.code !== draft.code || prev.urlPattern !== draft.urlPattern.trim()
-      if (opts.restorePoint && changed) await pushRestorePoint(prev, opts.restorePoint)
       const next: Script = {
         ...prev,
         name: draft.name.trim(),
@@ -221,10 +209,10 @@ export function deleteScript(id: string): Promise<Script[]> {
   return deleteScripts([id])
 }
 
-/** Patch non-code fields on many scripts at once (enable, favorite, tags). */
+/** Patch the fields a user may change locally, on many scripts at once. Never code, name or pattern. */
 export function patchScripts(
   ids: string[],
-  patch: Partial<Pick<Script, 'enabled' | 'favorite' | 'tags'>>
+  patch: Partial<Pick<Script, 'enabled' | 'favorite' | 'tags' | 'timeoutMs' | 'autoRun'>>
 ): Promise<Script[]> {
   return lock.run(async () => {
     const set = new Set(ids)
@@ -239,71 +227,12 @@ export function patchScripts(
       }
       if (patch.favorite !== undefined) out.favorite = patch.favorite
       if (patch.tags !== undefined) out.tags = normalizeTags(patch.tags)
+      if (patch.timeoutMs !== undefined) out.timeoutMs = patch.timeoutMs
+      if (patch.autoRun !== undefined) out.autoRun = normalizeAutoRun({...out.autoRun, ...patch.autoRun})
+      // Auto-run needs the script on.
+      if (!out.enabled) out.autoRun = {...out.autoRun, enabled: false}
       return out
     })
-    await writeScripts(next)
-    return next
-  })
-}
-
-/** Roll a script back to a stored restore point (the current version becomes a new restore point). */
-export function restoreScript(id: string, savedAt: number): Promise<Script> {
-  return lock.run(async () => {
-    const points = await getRestorePoints(id)
-    const point = points.find((p) => p.savedAt === savedAt)
-    if (!point) throw new LandCatError(ErrorCode.SCRIPT_NOT_FOUND, 'Restore point not found')
-    const scripts = await getAllScripts()
-    const idx = scripts.findIndex((s) => s.id === id)
-    if (idx < 0) throw new LandCatError(ErrorCode.SCRIPT_NOT_FOUND, 'Script not found')
-    await pushRestorePoint(scripts[idx], 'Before restore')
-    const restored: Script = {
-      ...point.script,
-      id,
-      revision: scripts[idx].revision + 1,
-      updatedAt: Date.now()
-    }
-    scripts[idx] = restored
-    await writeScripts(scripts)
-    return restored
-  })
-}
-
-/**
- * Replace or merge many scripts at once (bundle import). Validates every
- * script first; nothing is written if any is invalid. A full backup of the
- * previous library is kept under `landcat_backup_before_import`.
- */
-export function bulkImport(incoming: Script[], mode: 'merge' | 'replace'): Promise<Script[]> {
-  return lock.run(async () => {
-    for (const s of incoming) {
-      const errors = validateDraft({...s, autoRun: {...s.autoRun, enabled: false}})
-      if (hasErrors(errors)) throw new ValidationError(errors)
-    }
-    const current = await getAllScripts()
-    await chrome.storage.local.set({landcat_backup_before_import: {savedAt: Date.now(), scripts: current}})
-    const now = Date.now()
-    const prepared: Script[] = []
-    for (const s of incoming) {
-      prepared.push({
-        ...s,
-        // Imported auto-run is never active until the user re-confirms it.
-        autoRun: {...s.autoRun, enabled: false},
-        contentHash: await sha256Hex(s.code),
-        installedAt: now
-      })
-    }
-    let next: Script[]
-    if (mode === 'replace') {
-      next = prepared
-    } else {
-      const byId = new Map(current.map((s) => [s.id, s]))
-      for (const s of prepared) {
-        const prev = byId.get(s.id)
-        if (prev && (prev.code !== s.code || prev.urlPattern !== s.urlPattern)) await pushRestorePoint(prev, 'Before bundle import')
-        byId.set(s.id, prev ? {...s, revision: Math.max(prev.revision + 1, s.revision)} : s)
-      }
-      next = Array.from(byId.values())
-    }
     await writeScripts(next)
     return next
   })

@@ -16,12 +16,7 @@ test('capture', async ({panel, context, server}) => {
   await shot('01-welcome')
 
   await panel.getByRole('button', {name: 'Go to my scripts'}).click()
-  await shot('02-library-samples')
-
-  await panel.getByRole('button', {name: 'Create script'}).first().click()
-  await panel.waitForTimeout(300)
-  await shot('03-login-gate')
-  await panel.getByRole('button', {name: 'Continue without an account'}).click()
+  await shot('02-library-empty')
 
   await seedScript(panel, {
     id: 'a1',
@@ -33,19 +28,23 @@ test('capture', async ({panel, context, server}) => {
     autoRun: {enabled: true, debounceMs: 60000, requireConfirm: true, dryRun: false}
   })
   const tabId = await tabIdFor(panel, server.atr('/DokumenPengukuran/SuratUkur'))
-  await message(panel, {
-    type: 'run:start',
-    request: {runId: 'x1', trigger: 'sidebar', tabId, expectedUrl: server.atr('/DokumenPengukuran/SuratUkur'), draft: {name: 'Broken', code: 'LandCat.log("start"); throw new Error("Row 3 has no persil id")', urlPattern: ''}}
-  })
+  await seedScript(panel, {id: 'broken', name: 'Broken', urlPattern: '', code: 'LandCat.log("start"); throw new Error("Row 3 has no persil id")'})
+  await seedScript(panel, {id: 'mut', name: 'Outline tables', urlPattern: '', code: "await LandCat.mutate('outline', () => 1); return 1"})
+  await seedScript(panel, {id: 'old', name: 'Old local script', urlPattern: '', code: 'return 1', source: {kind: 'local'}})
+  await message(panel, {type: 'run:start', request: {runId: 'x1', trigger: 'sidebar', tabId, expectedUrl: server.atr('/DokumenPengukuran/SuratUkur'), scriptId: 'broken'}})
   await message(panel, {type: 'run:start', request: {runId: 'x2', trigger: 'sidebar', tabId, expectedUrl: server.atr('/DokumenPengukuran/SuratUkur'), scriptId: 'a1'}})
   await message(panel, {type: 'run:start', request: {runId: 'x3', trigger: 'sidebar', tabId, expectedUrl: server.atr('/DokumenPengukuran/SuratUkur'), scriptId: 'a1', dryRun: true}})
   await panel.getByRole('tab', {name: 'Scripts'}).click()
   await panel.waitForTimeout(300)
   await shot('05-library')
 
-  await panel.getByRole('button', {name: 'Open Outline tables (change demo)'}).click()
+  await panel.getByRole('button', {name: 'Open Outline tables'}).click()
   await shot('06-detail')
-  await panel.getByRole('button', {name: 'Run Outline tables (change demo)'}).click()
+  await panel.getByRole('button', {name: 'More script actions'}).click()
+  await panel.getByRole('menuitem', {name: 'Run options'}).click()
+  await shot('06b-run-options')
+  await panel.getByRole('button', {name: 'Back'}).first().click()
+  await panel.getByRole('button', {name: 'Run Outline tables'}).click()
   await panel.waitForTimeout(500)
   await shot('07-permit')
   await panel.getByLabel(/I understand/).check()
@@ -64,24 +63,6 @@ test('capture', async ({panel, context, server}) => {
   await panel.getByRole('tab', {name: 'Settings'}).click()
   await shot('11-settings')
 
-  await panel.getByRole('button', {name: 'Sign in', exact: true}).first().click()
-  await shot('12-signin')
-  await panel.getByLabel('Email').fill('clerk@atrbpn.go.id')
-  await panel.getByRole('button', {name: 'Continue with email'}).click()
-  await panel.getByRole('tab', {name: 'Scripts'}).click()
-  await panel.getByRole('button', {name: 'Create script'}).first().click()
-  await panel.getByRole('textbox', {name: 'Name'}).fill('Export Persil list')
-  await shot('13-wizard-1')
-  await panel.getByRole('button', {name: 'Continue'}).click()
-  await shot('14-wizard-2')
-  await panel.getByRole('button', {name: 'Continue'}).click()
-  await panel.getByRole('radio', {name: /Collect a table/}).click()
-  await shot('15-wizard-3')
-  await panel.getByRole('button', {name: 'Continue'}).click()
-  await shot('16-wizard-4')
-  await panel.getByRole('button', {name: 'Continue'}).click()
-  await shot('17-wizard-5')
-
   await panel.evaluate(async () => {
     const r = await chrome.storage.local.get('landcat_settings')
     await chrome.storage.local.set({landcat_settings: {...r.landcat_settings, theme: 'dark'}})
@@ -90,7 +71,7 @@ test('capture', async ({panel, context, server}) => {
   await panel.getByRole('tab', {name: 'Scripts'}).click()
   await panel.waitForTimeout(300)
   await shot('18-dark-library')
-  await panel.getByRole('button', {name: 'Run Outline tables (change demo)'}).click()
+  await panel.getByRole('button', {name: 'Run Outline tables'}).click()
   await panel.waitForTimeout(500)
   await shot('19-dark-permit')
   await panel.keyboard.press('Escape')

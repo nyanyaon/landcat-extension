@@ -8,7 +8,6 @@ import {getSettings, SETTINGS_KEY, DEFAULT_SETTINGS} from '../lib/settings'
 import {getAllScripts, SCRIPTS_KEY} from '../lib/storage'
 import {hostnameOf, isRestrictedUrl, originPermissionPattern} from '../lib/url-match'
 import type {RunRecord, Script, Settings, ThemePreference} from '../lib/types'
-import {ACCOUNT_KEY, auth, type Account} from '../lib/auth'
 
 /** Load a value and reload whenever one of `keys` changes in chrome.storage.local. */
 export function useStored<T>(keys: string[] | 'any', load: () => Promise<T>, initial: T): {value: T; loaded: boolean; reload: () => void} {
@@ -110,11 +109,6 @@ export function useTargetTab(): TargetTab | null {
     }
   }, [])
   return target
-}
-
-export function useAccount(): {account: Account | null; loaded: boolean} {
-  const {value, loaded} = useStored<Account | null>([ACCOUNT_KEY], () => auth.getAccount(), null)
-  return {account: value, loaded}
 }
 
 /** Mirror the theme preference onto <html data-theme>, which theme.css reads. */

@@ -121,10 +121,13 @@ describe('run manager — target tab binding', () => {
     expect((await s2.manager.start({runId: 'r2', trigger: 'page', tabId: 1, scriptId: 's1'})).errorCode).toBe('SCRIPT_DISABLED')
   })
 
-  it('never runs unsaved drafts from page or auto triggers', async () => {
+  it('runs only installed scripts: code sent with the request is ignored', async () => {
     const {manager, exec} = setup()
-    const rec = await manager.start({runId: 'r1', trigger: 'page', tabId: 1, draft: {name: 'x', code: 'return 1', urlPattern: ''}})
-    expect(rec.errorCode).toBe('INVALID_INPUT')
+    for (const trigger of ['sidebar', 'page'] as const) {
+      // A pre-3.5 caller passing `draft` gets nothing run.
+      const rec = await manager.start({runId: 'r-' + trigger, trigger, tabId: 1, ...({draft: {name: 'x', code: 'return 1', urlPattern: ''}} as object)})
+      expect(rec.errorCode).toBe('INVALID_INPUT')
+    }
     expect(exec).not.toHaveBeenCalled()
   })
 

@@ -1,13 +1,11 @@
-import React, {useMemo, useRef, useState} from 'react'
-import {ArchiveX, CheckSquare, RefreshCw, Download, FileUp, FlaskConical, Inbox, Play, Plus, Power, PowerOff, Search, Star, Trash2, Upload, X} from 'lucide-react'
-import {parseBundle} from '../../lib/bundle'
+import React, {useMemo, useState} from 'react'
+import {ArchiveX, CheckSquare, RefreshCw, Inbox, Play, Power, PowerOff, Search, Star, Trash2, Upload, X, Link2} from 'lucide-react'
 import {attentionReasons, patternSite, scriptSafety, type Safety} from '../../lib/safety'
-import {deleteScripts, patchScripts} from '../../lib/storage'
-import {addSamples} from '../../lib/samples'
+import {deleteScripts, isFromLandcat, patchScripts} from '../../lib/storage'
 import {matchesUrlPattern} from '../../lib/url-match'
 import type {RunRecord, Script} from '../../lib/types'
 import {offerToCandidate} from '../../lib/landcat/sync'
-import {Badge, SafetyTag, StatusStamp} from '../../ui/badges'
+import {Badge, LegacyBadge, SafetyTag, StatusStamp} from '../../ui/badges'
 import Button, {IconButton, TextButton} from '../../ui/Button'
 import {useConfirm} from '../../ui/Dialog'
 import {inputCls} from '../../ui/Field'
@@ -15,7 +13,6 @@ import {formatAgo} from '../../ui/format'
 import {useHistory, useLibraryDiff, useScripts} from '../../ui/hooks'
 import {EmptyState, Menu, Notice, Segmented} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
-import {useCreateScript} from '../components/CreateGate'
 import {exportScripts} from '../download'
 import {useNav, useRunAction, useTarget} from '../nav'
 
@@ -32,8 +29,6 @@ export default function Library() {
   const run = useRunAction()
   const confirm = useConfirm()
   const toast = useToast()
-  const {create} = useCreateScript()
-  const fileRef = useRef<HTMLInputElement>(null)
 
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -122,18 +117,6 @@ export default function Library() {
     toast('ok', `${enabled ? 'Turned on' : 'Turned off'} ${selected.size} script${selected.size === 1 ? '' : 's'}.`)
   }
 
-  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    try {
-      const preview = await parseBundle(await file.text(), scripts)
-      nav.go({kind: 'bundle', preview, fileName: file.name})
-    } catch (err) {
-      toast('err', err instanceof Error ? err.message : String(err))
-    }
-  }
-
   if (!loaded) return <div className="h-20 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />
 
   return (
@@ -142,21 +125,14 @@ export default function Library() {
         <h2 id="lib-title" className="m-0 mr-auto text-[17px] font-semibold tracking-[-0.015em]">
           My scripts
         </h2>
-        <Button size="sm" onClick={create}>
-          <Plus aria-hidden="true" />
-          Create script
-        </Button>
         <Menu
           label="More library actions"
           items={[
-            {label: 'Import from a link', icon: <Download />, onSelect: () => nav.go({kind: 'import'})},
-            {label: 'Import from a file', icon: <FileUp />, onSelect: () => fileRef.current?.click()},
             {label: 'Export all scripts', icon: <Upload />, onSelect: () => exportScripts(scripts), disabled: scripts.length === 0},
             'sep',
             {label: 'Select several', icon: <CheckSquare />, onSelect: () => setSelecting(true), disabled: scripts.length === 0}
           ]}
         />
-        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} aria-hidden="true" tabIndex={-1} />
       </div>
 
       {pending.length > 0 && link && (
@@ -184,25 +160,17 @@ export default function Library() {
           icon={<Inbox />}
           title="No scripts yet"
           actions={
-            <>
-              <Button
-                variant="primary"
-                onClick={async () => {
-                  const n = await addSamples()
-                  toast('ok', n === 1 ? 'Added 1 sample script.' : `Added ${n} sample scripts.`)
-                }}
-              >
-                <FlaskConical aria-hidden="true" />
-                Add sample scripts
+            link ? undefined : (
+              <Button variant="primary" onClick={() => nav.go({kind: 'landcat'})}>
+                <Link2 aria-hidden="true" />
+                Hubungkan akun LandCat
               </Button>
-              <Button onClick={() => nav.go({kind: 'import'})}>
-                <Download aria-hidden="true" />
-                Import from a link
-              </Button>
-            </>
+            )
           }
         >
-          Add the two sample scripts to try LandCat safely, import scripts your office shares, or create your own. Nothing runs until you press Run.
+          {link
+            ? 'Scripts your Kantah assigns to your LandCat account appear here for review. If you expect one, ask your Kantah admin to assign it on LandCat web.'
+            : 'Scripts come only from your Kantah, through your LandCat account. Connect this browser to receive the scripts assigned to you. Nothing runs until you press Run.'}
         </EmptyState>
       ) : (
         <>
@@ -336,6 +304,7 @@ function ScriptRow({
               Pembaruan tersedia
             </Badge>
           )}
+          {!isFromLandcat(s.source) && <LegacyBadge />}
           {landcat === 'withdrawn' && (
             <Badge tone="neutral" icon={ArchiveX}>
               Tidak lagi ditugaskan

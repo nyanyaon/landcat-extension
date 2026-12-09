@@ -8,9 +8,9 @@ web
 
 ## Users
 
-Primary: non-technical ATR/BPN land-office staff (clerks) who run automation scripts someone else prepared — usually assigned to them on LandCat web and synced to a paired extension, or shared through import links — on the ATR/BPN web applications (Buku Tanah, Persil, Surat Ukur, Data Elektronik) while doing their daily record work. They work in a browser with the LandCat side panel docked beside the live government site.
+Primary: non-technical ATR/BPN land-office staff (clerks) who run automation scripts their Kantah published and assigned to them on LandCat web, synced to a paired extension, on the ATR/BPN web applications (Buku Tanah, Persil, Surat Ukur, Data Elektronik) while doing their daily record work. They work in a browser with the LandCat side panel docked beside the live government site.
 
-Secondary: a small number of power users who write or adapt scripts themselves.
+Script authors work on LandCat web (Kantah admins), not in the extension.
 
 ## Product Purpose
 
@@ -18,7 +18,7 @@ LandCat (Land Administrator Catalyst) is a local-first browser extension that le
 
 ## Positioning
 
-Safety-first automation on live government records: every run is bound to one named tab, scripts that change server data are marked and can be dry-run first, nothing installs without review, and everything stays in the browser. The core utility (sample and installed scripts, running, history) works without an account; sign-in gates only creating your own scripts and cloud capabilities (sync of private scripts).
+Safety-first automation on live government records: every run is bound to one named tab, scripts that change server data are marked and can be dry-run first, nothing installs without review, and scripts come only from LandCat web. The extension is a paired execution client: it receives, reviews, runs and reports; it never authors, imports or edits code.
 
 ## Operating Context
 
@@ -30,10 +30,10 @@ Safety-first automation on live government records: every run is bound to one na
 ## Capabilities and Constraints
 
 - Stack: Extension.js, React 18, TypeScript, Tailwind CSS v4, lucide-react. Chromium MV3 + Firefox MV2 (128+).
-- No built-in templates. A fresh install gets two sample scripts (one read-only, one change demo), seeded once into an empty library. Whether a script changes data is inferred from its code. Dry run turns `LandCat.mutate`, clicks, and submits into reports.
-- Import from URL with review screen and trust labels (Trusted origin, Unsigned, Local dev; legacy Signed); LandCat scripts arrive only through the paired account's signed library; JSON library export/import; restore points; auto-run (off by default, specific pattern + confirmation).
+- No built-in templates or sample scripts. Whether a script changes data is inferred from its code. Dry run turns `LandCat.mutate`, clicks, and submits into reports.
+- Scripts arrive only through the paired account's signed library, each reviewed before install; JSON library export (no import); local run options; auto-run (off by default, specific pattern + confirmation). Scripts installed before 3.5.0 from elsewhere keep running, labelled legacy, and can't be edited.
 - Entitlement providers: free (default), dev-credits (development only), remote.
-- Authentication: not yet backed by a server. Built as an `AuthProvider` interface with a local development stub (fake Google / email sign-in, clearly labelled); a real backend plugs in later. Undecided: which identity backend, what cloud sync stores.
+- Identity: the paired LandCat account (per-device pairing, ADR-0012). There is no separate extension sign-in.
 - UI language: English, with Indonesian domain terms kept as-is (Buku Tanah, Persil, Surat Ukur, Data Elektronik, Validasi, Mutakhirkan).
 
 ## Brand Commitments
@@ -44,12 +44,12 @@ Safety-first automation on live government records: every run is bound to one na
 
 ## Evidence on Hand
 
-- Sample scripts: `src/lib/samples.ts`. Original BPN console snippets: `example-script/`.
+- Original BPN console snippets: `example-script/` (reference for scripts Kantah admins author on LandCat web).
 - No user research, testimonials, usage numbers, or customer claims exist; do not fabricate any.
 
 ## Product Principles
 
-1. Login gates custom-script creation, never the core utility.
+1. LandCat web is the only authority over which scripts exist here; the extension never creates, imports or edits code.
 2. Show the destination and the consequence before the click: which page, and whether data changes.
 3. Read-only is the default path; changing data is explicit, labelled in words (not color alone), and dry-runnable.
 4. Plain language first; raw logs, code, and developer settings are one disclosure away, not up front.

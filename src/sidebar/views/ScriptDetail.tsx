@@ -1,9 +1,9 @@
 import React, {useMemo} from 'react'
-import {ChevronRight, Copy, FlaskConical, History as HistoryIcon, Pencil, Play, Star, Trash2} from 'lucide-react'
+import {ChevronRight, FlaskConical, Play, SlidersHorizontal, Star, Trash2} from 'lucide-react'
 import {attentionReasons, patternSite, scriptSafety} from '../../lib/safety'
-import {deleteScript, patchScripts, saveScript} from '../../lib/storage'
+import {deleteScript, isFromLandcat, patchScripts} from '../../lib/storage'
 import {matchesUrlPattern} from '../../lib/url-match'
-import {SafetyTag, StatusStamp, TrustBadge} from '../../ui/badges'
+import {LegacyBadge, SafetyTag, StatusStamp, TrustBadge} from '../../ui/badges'
 import Button, {IconButton} from '../../ui/Button'
 import {useConfirm} from '../../ui/Dialog'
 import {Toggle} from '../../ui/Field'
@@ -12,7 +12,6 @@ import {offerToCandidate} from '../../lib/landcat/sync'
 import {useHistory, useLibraryDiff, useScripts} from '../../ui/hooks'
 import {Disclosure, EmptyState, Facts, Menu, Notice, SectionTitle, ViewHeader} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
-import {useCreateScript} from '../components/CreateGate'
 import {useNav, useRunAction, useTarget} from '../nav'
 
 export default function ScriptDetail({id}: {id: string}) {
@@ -23,7 +22,6 @@ export default function ScriptDetail({id}: {id: string}) {
   const run = useRunAction()
   const confirm = useConfirm()
   const toast = useToast()
-  const {requireAccount} = useCreateScript()
 
   const {link, diff} = useLibraryDiff()
   const s = scripts.find((x) => x.id === id)
@@ -53,25 +51,6 @@ export default function ScriptDetail({id}: {id: string}) {
     nav.back()
   }
 
-  function onDuplicate() {
-    requireAccount(async () => {
-      if (!s) return
-      const copy = await saveScript({
-        name: `${s.name} (copy)`.slice(0, 120),
-        description: s.description,
-        urlPattern: s.urlPattern,
-        code: s.code,
-        tags: s.tags,
-        timeoutMs: s.timeoutMs,
-        enabled: true,
-        autoRun: {enabled: false},
-        source: {kind: 'local'}
-      })
-      toast('ok', `Created “${copy.name}”.`)
-      nav.replace({kind: 'script', id: copy.id})
-    })
-  }
-
   return (
     <section aria-labelledby="sd-title" className="flex flex-col gap-5">
       <ViewHeader title="" onBack={nav.back}>
@@ -81,8 +60,7 @@ export default function ScriptDetail({id}: {id: string}) {
         <Menu
           label="More script actions"
           items={[
-            {label: 'Duplicate', icon: <Copy />, onSelect: onDuplicate},
-            {label: 'Edit code and settings', icon: <Pencil />, onSelect: () => nav.go({kind: 'edit', draft: s})},
+            {label: 'Run options', icon: <SlidersHorizontal />, onSelect: () => nav.go({kind: 'options', id: s.id})},
             'sep',
             {label: 'Delete', icon: <Trash2 />, tone: 'danger', onSelect: onDelete}
           ]}
@@ -167,8 +145,20 @@ export default function ScriptDetail({id}: {id: string}) {
             {label: 'Pages', value: <code className="break-all text-[12px] text-muted">{s.urlPattern || 'Any page you run it on'}</code>},
             {
               label: 'Source',
-              value:
-                s.source.kind === 'sample' ? (
+              value: !isFromLandcat(s.source) ? (
+                <span className="flex flex-col items-start gap-1">
+                  <LegacyBadge />
+                  <span className="text-muted">
+                    {s.source.kind === 'sample'
+                      ? 'Sample included with LandCat'
+                      : s.source.kind === 'template'
+                        ? `Built-in template, version ${s.source.templateVersion}`
+                        : s.source.kind === 'remote'
+                          ? s.source.publisher || new URL(s.source.url).host
+                          : 'Created in this browser'}
+                  </span>
+                </span>
+              ) : s.source.kind === 'sample' ? (
                   'Sample included with LandCat'
                 ) : s.source.kind === 'template' ? (
                   `Built-in template, version ${s.source.templateVersion}`
@@ -228,17 +218,9 @@ export default function ScriptDetail({id}: {id: string}) {
           onChange={(v) => patchScripts([s.id], v ? {enabled: true} : {enabled: false})}
         />
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => nav.go({kind: 'edit', draft: s})}>
-            <Pencil aria-hidden="true" />
-            Edit code and settings
-          </Button>
-          <Button size="sm" onClick={onDuplicate}>
-            <Copy aria-hidden="true" />
-            Duplicate
-          </Button>
-          <Button size="sm" onClick={() => nav.go({kind: 'restore', script: s})}>
-            <HistoryIcon aria-hidden="true" />
-            Earlier versions
+          <Button size="sm" onClick={() => nav.go({kind: 'options', id: s.id})}>
+            <SlidersHorizontal aria-hidden="true" />
+            Run options
           </Button>
           <Button size="sm" variant="danger" onClick={onDelete}>
             <Trash2 aria-hidden="true" />

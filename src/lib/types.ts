@@ -153,8 +153,6 @@ export type Settings = {
   onboardingCompleted: boolean
   /** Colour theme of the extension pages. Light is the default. */
   theme: ThemePreference
-  /** Origins whose scripts are labelled "allowlisted" instead of "unsigned". */
-  trustedOrigins: string[]
   /**
    * Send run summaries of LandCat-synced scripts to the paired account. Local
    * off overrides the account's setting; on only matters if the account

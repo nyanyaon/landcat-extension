@@ -6,7 +6,6 @@ import type {EntitlementProvider} from '../lib/entitlement/types'
 import {ErrorCode} from '../lib/errors'
 import type {PageRunOptions, TabExecution} from '../lib/executor'
 import {boundLogs, boundResult, HISTORY_BOUNDS} from '../lib/history'
-import type {DraftCode} from '../lib/messages'
 import {hostnameOf, isRestrictedUrl, matchesUrlPattern, redactUrl, sameDocumentUrl} from '../lib/url-match'
 import type {RunRecord, RunTrigger, Script, Settings} from '../lib/types'
 
@@ -17,7 +16,6 @@ export type RunRequest = {
   /** When set, the run is refused if the tab is no longer on this document. */
   expectedUrl?: string
   scriptId?: string
-  draft?: DraftCode
   dryRun?: boolean
 }
 
@@ -58,7 +56,7 @@ export function createRunManager(deps: RunManagerDeps): RunManager {
     const record: RunRecord = {
       id: req.runId,
       scriptId: req.scriptId ?? null,
-      scriptName: req.draft?.name ?? '',
+      scriptName: '',
       scriptRevision: null,
       trigger: req.trigger,
       dryRun: req.dryRun === true,
@@ -102,12 +100,6 @@ export function createRunManager(deps: RunManagerDeps): RunManager {
       code = script.code
       pattern = script.urlPattern
       if (script.timeoutMs > 0) timeoutMs = script.timeoutMs
-    } else if (req.draft) {
-      if (req.trigger === 'page' || req.trigger === 'auto') return block(ErrorCode.INVALID_INPUT, 'Unsaved code cannot run from the page.')
-      record.scriptName = req.draft.name || 'Unsaved draft'
-      code = req.draft.code
-      pattern = req.draft.urlPattern
-      if (req.draft.timeoutMs && req.draft.timeoutMs > 0) timeoutMs = req.draft.timeoutMs
     } else {
       return block(ErrorCode.INVALID_INPUT, 'Nothing to run.', 'error')
     }
