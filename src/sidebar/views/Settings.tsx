@@ -1,4 +1,4 @@
-import React, {useEffect, useId, useRef, useState} from 'react'
+import React, {useId, useRef, useState} from 'react'
 import {Copy, Download, FileUp, LogOut, Monitor, Moon, Sun, Upload} from 'lucide-react'
 import {auth} from '../../lib/auth'
 import {parseBundle} from '../../lib/bundle'
@@ -187,8 +187,8 @@ export default function Settings() {
       </Section>
 
       <Disclosure summary="Advanced" hint="for administrators">
-        <h4 className="m-0 text-[13px] font-semibold">Catalog and trusted sources</h4>
-        <CatalogSettings settings={settings} />
+        <h4 className="m-0 text-[13px] font-semibold">Trusted sources</h4>
+        <TrustedOrigins settings={settings} />
         <div className="h-px bg-border" />
         <h4 className="m-0 text-[13px] font-semibold">Run credits</h4>
         <EntitlementPanel />
@@ -325,85 +325,41 @@ function EntitlementPanel() {
   )
 }
 
-function CatalogSettings({settings}: {settings: SettingsT}) {
+function TrustedOrigins({settings}: {settings: SettingsT}) {
   const toast = useToast()
-  const [catalogUrl, setCatalogUrl] = useState(settings.catalogUrl)
   const [origins, setOrigins] = useState(settings.trustedOrigins.join('\n'))
-  const [keys, setKeys] = useState(settings.catalogKeys.length ? JSON.stringify(settings.catalogKeys, null, 2) : '')
-  const [errors, setErrors] = useState<{url?: string; origins?: string; keys?: string}>({})
-
-  useEffect(() => setCatalogUrl(settings.catalogUrl), [settings.catalogUrl])
+  const [error, setError] = useState<string | undefined>()
 
   async function onSave(e: React.FormEvent) {
     e.preventDefault()
-    const next: {url?: string; origins?: string; keys?: string} = {}
-    let url = ''
-    if (catalogUrl.trim()) {
-      try {
-        url = validateSourceUrl(catalogUrl).href
-      } catch (err) {
-        next.url = err instanceof Error ? err.message : String(err)
-      }
-    }
     const originList: string[] = []
+    let next: string | undefined
     for (const line of origins.split('\n').map((l) => l.trim()).filter(Boolean)) {
       try {
-        const u = validateSourceUrl(line)
-        originList.push(u.origin)
+        originList.push(validateSourceUrl(line).origin)
       } catch {
-        next.origins = `“${line}” is not an https:// origin.`
+        next = `“${line}” is not an https:// origin.`
       }
     }
-    let keyList: SettingsT['catalogKeys'] = []
-    if (keys.trim()) {
-      try {
-        const parsed = JSON.parse(keys)
-        if (!Array.isArray(parsed) || !parsed.every((k) => k && typeof k.keyId === 'string' && k.jwk && k.jwk.kty === 'EC' && k.jwk.crv === 'P-256'))
-          throw new Error()
-        keyList = parsed.map((k) => ({keyId: k.keyId, jwk: {kty: 'EC', crv: 'P-256', x: k.jwk.x, y: k.jwk.y}}))
-      } catch {
-        next.keys = 'Expected a JSON list like [{"keyId": "office-2026", "jwk": {"kty": "EC", "crv": "P-256", "x": "…", "y": "…"}}].'
-      }
-    }
-    setErrors(next)
-    if (Object.keys(next).length) return
-    await updateSettings({catalogUrl: url, trustedOrigins: originList, catalogKeys: keyList})
-    toast('ok', 'Catalog settings saved.')
+    setError(next)
+    if (next) return
+    await updateSettings({trustedOrigins: originList})
+    toast('ok', 'Trusted origins saved.')
   }
 
   return (
     <form onSubmit={onSave} className="flex flex-col gap-2.5">
-      <TextField
-        label="Catalog address"
-        type="url"
-        mono
-        value={catalogUrl}
-        onValue={setCatalogUrl}
-        error={errors.url}
-        placeholder="https://catalog.your-office.example"
-        hint="Leave empty if you do not use a catalog. LandCat reads {address}/api/public/scripts."
-      />
       <TextAreaField
         label="Trusted origins"
         value={origins}
         onValue={setOrigins}
-        error={errors.origins}
+        error={error}
         className="min-h-[56px] font-mono text-[12px]"
         placeholder="https://scripts.your-office.example"
-        hint="One per line. Scripts from these origins are labelled “Trusted origin” instead of “Unsigned”. They are still reviewed before install."
-      />
-      <TextAreaField
-        label="Catalog signing keys"
-        value={keys}
-        onValue={setKeys}
-        error={errors.keys}
-        spellCheck={false}
-        className="min-h-[56px] font-mono text-[12px]"
-        placeholder='[{"keyId": "office-2026", "jwk": {"kty": "EC", "crv": "P-256", "x": "…", "y": "…"}}]'
-        hint="Public ECDSA P-256 keys from your catalog operator. Signed catalogs are verified; a bad signature blocks the whole catalog."
+        hint="One per line. Scripts imported from these origins are labelled “Trusted origin” instead of “Unsigned”. They are still reviewed before install."
       />
       <Button type="submit" size="sm" className="self-start">
-        Save catalog settings
+        Save trusted origins
       </Button>
     </form>
   )

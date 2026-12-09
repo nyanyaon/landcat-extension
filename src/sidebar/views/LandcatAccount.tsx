@@ -47,6 +47,11 @@ export function describeLinkError(code: string | null | undefined): string {
       return 'LandCat tidak bisa dihubungi. Periksa koneksi internet, lalu coba lagi.'
     case 'HASH_MISMATCH':
       return 'Isi sebagian skrip tidak cocok dengan sidik SHA-256-nya. Skrip itu tidak ditawarkan; skrip lain tetap bisa ditinjau.'
+    case 'SIGNATURE_INVALID':
+    case 'SIGNATURE_MISSING':
+      return 'Daftar skrip dari LandCat tidak lolos pemeriksaan tanda tangan, jadi tidak ada yang ditawarkan. Skrip yang sudah terpasang tetap bisa dijalankan. Laporkan ke admin Kantah.'
+    case 'SIGNATURE_UNKNOWN_KEY':
+      return 'Daftar skrip ditandatangani dengan kunci yang tidak dikenal versi extension ini. Skrip yang sudah terpasang tetap bisa dijalankan. Perbarui extension, atau laporkan ke admin Kantah.'
     case 'EXTENSION_OUTDATED':
       return 'Versi extension ini sudah tidak didukung LandCat.'
     case 'INVALID_RESPONSE':

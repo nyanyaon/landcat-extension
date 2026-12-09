@@ -3,7 +3,7 @@
 //   pairing:   pair.begin (bridge) or typed code → user confirms → pair/claim
 //              with a PKCE S256 challenge → poll pair/token until the user
 //              allows the device on the web → tokens in storage.local
-//   sync:      GET library → verify SHA-256 → snapshot (offers are computed
+//   sync:      GET library → verify signature (pinned keys) → verify SHA-256 → snapshot (offers are computed
 //              by the UI against the installed scripts) → GET me → heartbeat
 //              → flush run summaries
 //   triggers:  pairing, browser startup, a periodic alarm, `landcat.sync`
@@ -31,6 +31,7 @@ import {
   type QueuedRun
 } from '../lib/landcat/store'
 import {createTokenManager, DeviceRevokedError} from '../lib/landcat/tokens'
+import {LibrarySignatureError} from '../lib/landcat/signature'
 import {heldRevision, verifyLibrary} from '../lib/landcat/sync'
 import {getSettings} from '../lib/settings'
 import {getAllScripts, getScript} from '../lib/storage'
@@ -285,7 +286,9 @@ export function syncNow(reason: SyncReason): Promise<void> {
 
     try {
       const raw = await tokens.authed<unknown>('library')
-      const snapshot = await verifyLibrary(raw, link.origin)
+      // A refused signature throws before the snapshot is replaced: the last good
+      // library and every installed script stay as they were.
+      const snapshot = await verifyLibrary(raw, link.origin, {keys: cfg.landcatSigningKeys, required: cfg.requireLibrarySignature})
       minVersion = snapshot.minVersion
       await chrome.storage.local.set({[LINK_LIBRARY_KEY]: snapshot})
       if (snapshot.rejected.length > 0) {
@@ -298,7 +301,12 @@ export function syncNow(reason: SyncReason): Promise<void> {
     } catch (err) {
       if (err instanceof DeviceRevokedError) return
       status = 'failed'
-      errorCode = err instanceof Error && err.message === 'INVALID_RESPONSE' ? 'INVALID_RESPONSE' : syncErrorCode(err)
+      errorCode =
+        err instanceof LibrarySignatureError
+          ? err.code
+          : err instanceof Error && err.message === 'INVALID_RESPONSE'
+            ? 'INVALID_RESPONSE'
+            : syncErrorCode(err)
       if (err instanceof LinkApiError && err.code === 'EXTENSION_OUTDATED') {
         outdated = true
         const m = /Minimum\s+([\d.]+)/i.exec(err.message)

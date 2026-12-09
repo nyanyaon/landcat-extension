@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.5.0 — 2026-12-09
+
+LandCat web retired its public script catalog (ADR-0012, amended): `/api/public/scripts` answers `410 Gone` and the catalog signature moved onto the paired library.
+
+- **Signed library.** Sync now checks `signature` on `GET /api/extension/v1/library` — ECDSA P-256/SHA-256 over `canonicalJson(scripts)` as received, the same scheme the catalog used — against keys pinned in the build (`LANDCAT_SIGNING_KEYS` in `src/lib/config.ts`, or `EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS`). A present signature is always checked; production builds, and any build with a pinned key, also refuse an unsigned library. A refused library is not stored: nothing new is offered, the last good library and every installed script stay, and the sync is reported as failed with `SIGNATURE_MISSING`, `SIGNATURE_UNKNOWN_KEY` or `SIGNATURE_INVALID`. *Akun LandCat* explains each in Indonesian. Per-script SHA-256 checks are unchanged and run after the signature.
+- **Public catalog removed.** The *From a catalog* section of Import, the *Catalog address* and *Catalog signing keys* settings, and `src/lib/catalog.ts` are gone; stored `catalogUrl` / `catalogKeys` values are ignored. Scripts installed from a catalog keep working and keep their *Signed* label. Import from a link and library file import are unchanged.
+- **Tests:** signed / tampered / foreign-key / unknown-key / unsigned-required / unsigned-dev libraries, build-config key parsing (private members dropped), and the `canonicalJson` fixture shared with the web repo. `catalog-bundle.test.ts` → `bundle.test.ts`.
+
 ## 3.4.2 — 2026-12-08
 
 - **Firefox data-collection consent.** The manifest declared `data_collection_permissions: {required: ["none"]}` although a paired extension sends account-linked data to LandCat. It now keeps `required: ["none"]` (the extension works without an account) and declares `optional: ["personallyIdentifyingInfo", "browsingActivity", "technicalAndInteraction"]`, matching the LandCat privacy policy (`/privacy?lang=en`) and the Chrome Web Store disclosure. Firefox asks for them when the user presses **Hubungkan**, **Coba lagi**, a manual code, or **Sinkron sekarang** (first `await` in the click handler, so the prompt has its user gesture). Declining stops pairing with `CONSENT_REQUIRED`; `callApi` checks consent before every request, so revoking it in about:addons stops all traffic to LandCat. Chromium has no such API and is unchanged.

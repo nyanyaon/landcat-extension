@@ -1,10 +1,8 @@
 import React, {useState} from 'react'
-import {ArrowLeft, Link2, Store} from 'lucide-react'
-import {catalogEndpoint, fetchCatalog} from '../../lib/catalog'
+import {ArrowLeft, Link2} from 'lucide-react'
 import {ErrorCode, LandCatError} from '../../lib/errors'
 import {fetchImportCandidates, validateSourceUrl} from '../../lib/import-scripts'
 import {getAllScripts} from '../../lib/storage'
-import {Badge} from '../../ui/badges'
 import Button from '../../ui/Button'
 import {TextField} from '../../ui/Field'
 import {useSettings} from '../../ui/hooks'
@@ -15,26 +13,23 @@ export default function ImportSource() {
   const nav = useNav()
   const {settings} = useSettings()
   const [url, setUrl] = useState('')
-  const [busy, setBusy] = useState<'url' | 'catalog' | null>(null)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
-  const [catalogError, setCatalogError] = useState<string | undefined>()
   /** Origin whose fetch failed at the network level; offer a host-access grant. */
-  const [blockedOrigin, setBlockedOrigin] = useState<{origin: string; retry: 'url' | 'catalog'} | null>(null)
+  const [blockedOrigin, setBlockedOrigin] = useState<string | null>(null)
 
   const isNetwork = (err: unknown) => err instanceof LandCatError && err.code === ErrorCode.IMPORT_NETWORK
 
   async function grantAndRetry() {
     if (!blockedOrigin) return
     // Called straight from the click so the permission prompt keeps the user gesture.
-    const granted = await chrome.permissions.request({origins: [blockedOrigin.origin + '/*']}).catch(() => false)
-    const retry = blockedOrigin.retry
+    const granted = await chrome.permissions.request({origins: [blockedOrigin + '/*']}).catch(() => false)
     setBlockedOrigin(null)
     if (!granted) {
-      ;(retry === 'url' ? setError : setCatalogError)('Access was not granted, so LandCat cannot read this source.')
+      setError('Access was not granted, so LandCat cannot read this source.')
       return
     }
-    if (retry === 'url') void doFromUrl()
-    else void fromCatalog()
+    void doFromUrl()
   }
 
   async function fromUrl(e: React.FormEvent) {
@@ -43,7 +38,7 @@ export default function ImportSource() {
   }
 
   async function doFromUrl() {
-    setBusy('url')
+    setBusy(true)
     setBlockedOrigin(null)
     setError(undefined)
     try {
@@ -51,28 +46,9 @@ export default function ImportSource() {
       nav.go({kind: 'review', candidates, origin: new URL(candidates[0].sourceUrl).origin})
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
-      if (isNetwork(err)) setBlockedOrigin({origin: validateSourceUrl(url).origin, retry: 'url'})
+      if (isNetwork(err)) setBlockedOrigin(validateSourceUrl(url).origin)
     } finally {
-      setBusy(null)
-    }
-  }
-
-  async function fromCatalog() {
-    setBusy('catalog')
-    setCatalogError(undefined)
-    setBlockedOrigin(null)
-    try {
-      const res = await fetchCatalog(settings.catalogUrl, {installed: await getAllScripts(), settings})
-      if (res.candidates.length === 0) {
-        setCatalogError('The catalog is empty.')
-        return
-      }
-      nav.go({kind: 'review', candidates: res.candidates, origin: `${res.publisher ?? new URL(res.endpoint).hostname} (signature: ${res.signature})`})
-    } catch (err) {
-      setCatalogError(err instanceof Error ? err.message : String(err))
-      if (isNetwork(err)) setBlockedOrigin({origin: catalogEndpoint(settings.catalogUrl).origin, retry: 'catalog'})
-    } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
 
@@ -87,7 +63,7 @@ export default function ImportSource() {
         </h2>
       </div>
       <p className="m-0 text-[12px] leading-relaxed text-muted">
-        Imported code runs with your login on the sites it targets. You will see the full code, its source and a trust label before anything is saved.
+        Imported code runs with your login on the sites it targets. You will see the full code, its source and a trust label before anything is saved. Scripts assigned to you by your Kantah arrive through Akun LandCat in Settings, not here.
       </p>
 
       <form onSubmit={fromUrl} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5">
@@ -108,15 +84,15 @@ export default function ImportSource() {
           autoComplete="off"
           spellCheck={false}
         />
-        <Button type="submit" variant="primary" className="self-start" disabled={busy !== null || !url.trim()}>
-          {busy === 'url' ? 'Fetching…' : 'Fetch and review'}
+        <Button type="submit" variant="primary" className="self-start" disabled={busy || !url.trim()}>
+          {busy ? 'Fetching…' : 'Fetch and review'}
         </Button>
       </form>
 
       {blockedOrigin && (
         <div className="flex flex-col gap-1.5 rounded-md border border-warn-border bg-surface p-2.5 text-[12px]">
           <p className="m-0">
-            LandCat can read <span className="font-mono text-[12px]">{blockedOrigin.origin}</span> if you allow it. This only lets LandCat download from that
+            LandCat can read <span className="font-mono text-[12px]">{blockedOrigin}</span> if you allow it. This only lets LandCat download from that
             address; nothing is installed until you review it.
           </p>
           <Button className="self-start" onClick={grantAndRetry}>
@@ -125,36 +101,6 @@ export default function ImportSource() {
         </div>
       )}
 
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5">
-        <h3 className="m-0 inline-flex items-center gap-1.5 text-[12px] font-semibold">
-          <Store className="size-3.5 text-accent" aria-hidden="true" />
-          From a catalog
-        </h3>
-        {settings.catalogUrl ? (
-          <>
-            <p className="m-0 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
-              <span className="break-all font-mono text-[12px] text-fg">{settings.catalogUrl}</span>
-              {settings.catalogKeys.length > 0 ? <Badge tone="ok">{settings.catalogKeys.length} signing key(s)</Badge> : <Badge tone="warn">No signing keys</Badge>}
-            </p>
-            {catalogError && (
-              <p className="m-0 text-[12px] text-err" role="alert">
-                {catalogError}
-              </p>
-            )}
-            <Button variant="primary" className="self-start" onClick={fromCatalog} disabled={busy !== null}>
-              {busy === 'catalog' ? 'Loading catalog…' : 'Browse catalog'}
-            </Button>
-          </>
-        ) : (
-          <p className="m-0 text-[12px] leading-relaxed text-muted">
-            No catalog is configured. If your office runs a LandCat catalog, add its address in{' '}
-            <button type="button" className="cursor-pointer text-accent underline underline-offset-2" onClick={() => nav.go({kind: 'tab', tab: 'settings'})}>
-              Settings
-            </button>
-            .
-          </p>
-        )}
-      </div>
     </section>
   )
 }

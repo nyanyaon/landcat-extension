@@ -83,7 +83,7 @@ export function RunStatusBadge({status}: {status: RunStatus}) {
 }
 
 const TRUST: Record<SourceTrust, {tone: Tone; icon: typeof Clock; label: string; title: string}> = {
-  signed: {tone: 'ok', icon: ShieldCheck, label: 'Signed', title: 'Catalog signature verified with a key you configured.'},
+  signed: {tone: 'ok', icon: ShieldCheck, label: 'Signed', title: 'Installed from a signed catalog. Catalogs are no longer supported; LandCat scripts now arrive through Akun LandCat.'},
   allowlisted: {tone: 'accent', icon: ShieldCheck, label: 'Trusted origin', title: 'From an origin you marked as trusted. Not signed.'},
   unsigned: {tone: 'err', icon: ShieldAlert, label: 'Unsigned', title: 'Origin and integrity are not verified. Review the code before running.'},
   'local-dev': {tone: 'neutral', icon: ShieldQuestion, label: 'Local dev', title: 'From a localhost development server.'},

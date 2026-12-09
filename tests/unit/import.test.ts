@@ -32,7 +32,6 @@ describe('trust labels', () => {
     expect(imp.evaluateTrust(new URL('http://localhost/x'), settings)).toBe('local-dev')
     expect(imp.evaluateTrust(new URL('https://trusted.example/x'), settings)).toBe('allowlisted')
     expect(imp.evaluateTrust(new URL('https://random.example/x'), settings)).toBe('unsigned')
-    expect(imp.evaluateTrust(new URL('https://random.example/x'), settings, true)).toBe('signed')
   })
 })
 

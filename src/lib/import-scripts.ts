@@ -69,8 +69,7 @@ export function validateSourceUrl(raw: string): URL {
   throw new LandCatError(ErrorCode.IMPORT_INSECURE_URL, 'Only https:// sources are allowed (http:// is accepted for localhost during development).')
 }
 
-export function evaluateTrust(url: URL, settings: Pick<Settings, 'trustedOrigins'>, signatureValid = false): SourceTrust {
-  if (signatureValid) return 'signed'
+export function evaluateTrust(url: URL, settings: Pick<Settings, 'trustedOrigins'>): SourceTrust {
   if (isLocalDevHost(url)) return 'local-dev'
   if (settings.trustedOrigins.some((o) => o === url.origin)) return 'allowlisted'
   return 'unsigned'

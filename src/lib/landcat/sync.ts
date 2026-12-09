@@ -11,6 +11,7 @@ import {sha256Hex} from '../hash'
 import {entryProblems, type ImportCandidate} from '../import-scripts'
 import type {Script} from '../types'
 import {API_PREFIX} from './api'
+import {checkLibrarySignature, type SigningKey} from './signature'
 import type {LibraryScript, LibrarySnapshot} from './store'
 
 export const LIBRARY_LIMITS = {maxScripts: 100} as const
@@ -53,13 +54,20 @@ export function heldRevision(installed: Script[], origin: string): string {
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : typeof v === 'number' ? String(v) : '')
 
+export type LibraryTrust = {keys: readonly SigningKey[]; required: boolean}
+
 /**
- * Parse the library response and check every script's code against its
- * SHA-256. Mismatches are returned separately and never offered.
+ * Parse the library response, check its signature against the pinned keys,
+ * then check every script's code against its SHA-256. A bad or missing
+ * (when required) signature refuses the whole library with a
+ * `LibrarySignatureError`; hash mismatches are returned separately and never
+ * offered.
  */
-export async function verifyLibrary(raw: unknown, origin: string, now = Date.now()): Promise<LibrarySnapshot> {
+export async function verifyLibrary(raw: unknown, origin: string, trust: LibraryTrust, now = Date.now()): Promise<LibrarySnapshot> {
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as {scripts?: unknown}).scripts)) throw new Error('INVALID_RESPONSE')
-  const body = raw as {publisher?: unknown; revision?: unknown; minVersion?: unknown; scripts: unknown[]}
+  const body = raw as {publisher?: unknown; revision?: unknown; minVersion?: unknown; scripts: unknown[]; signature?: unknown}
+  // Over the array as received, before anything below trims or coerces it.
+  const signed = await checkLibrarySignature(body, trust)
   const publisher = str(body.publisher, 120) || 'LandCat'
   const scripts: LibraryScript[] = []
   const rejected: LibrarySnapshot['rejected'] = []
@@ -92,6 +100,7 @@ export async function verifyLibrary(raw: unknown, origin: string, now = Date.now
     publisher,
     revision: str(body.revision, 4000),
     minVersion: str(body.minVersion, 32) || null,
+    signed,
     scripts,
     rejected
   }

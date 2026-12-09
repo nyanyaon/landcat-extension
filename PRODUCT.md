@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Primary: non-technical ATR/BPN land-office staff (clerks) who run automation scripts someone else prepared — usually shared through import links or catalogs — on the ATR/BPN web applications (Buku Tanah, Persil, Surat Ukur, Data Elektronik) while doing their daily record work. They work in a browser with the LandCat side panel docked beside the live government site.
+Primary: non-technical ATR/BPN land-office staff (clerks) who run automation scripts someone else prepared — usually assigned to them on LandCat web and synced to a paired extension, or shared through import links — on the ATR/BPN web applications (Buku Tanah, Persil, Surat Ukur, Data Elektronik) while doing their daily record work. They work in a browser with the LandCat side panel docked beside the live government site.
 
 Secondary: a small number of power users who write or adapt scripts themselves.
 
@@ -31,7 +31,7 @@ Safety-first automation on live government records: every run is bound to one na
 
 - Stack: Extension.js, React 18, TypeScript, Tailwind CSS v4, lucide-react. Chromium MV3 + Firefox MV2 (128+).
 - No built-in templates. A fresh install gets two sample scripts (one read-only, one change demo), seeded once into an empty library. Whether a script changes data is inferred from its code. Dry run turns `LandCat.mutate`, clicks, and submits into reports.
-- Import from URL / catalog with review screen and trust labels (Signed, Trusted origin, Unsigned, Local dev); JSON library export/import; restore points; auto-run (off by default, specific pattern + confirmation).
+- Import from URL with review screen and trust labels (Trusted origin, Unsigned, Local dev; legacy Signed); LandCat scripts arrive only through the paired account's signed library; JSON library export/import; restore points; auto-run (off by default, specific pattern + confirmation).
 - Entitlement providers: free (default), dev-credits (development only), remote.
 - Authentication: not yet backed by a server. Built as an `AuthProvider` interface with a local development stub (fake Google / email sign-in, clearly labelled); a real backend plugs in later. Undecided: which identity backend, what cloud sync stores.
 - UI language: English, with Indonesian domain terms kept as-is (Buku Tanah, Persil, Surat Ukur, Data Elektronik, Validasi, Mutakhirkan).

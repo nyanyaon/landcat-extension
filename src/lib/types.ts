@@ -153,12 +153,8 @@ export type Settings = {
   onboardingCompleted: boolean
   /** Colour theme of the extension pages. Light is the default. */
   theme: ThemePreference
-  /** Configured catalog base URL; empty = no catalog. */
-  catalogUrl: string
   /** Origins whose scripts are labelled "allowlisted" instead of "unsigned". */
   trustedOrigins: string[]
-  /** Public keys (JWK, ECDSA P-256) for verifying signed catalog manifests. */
-  catalogKeys: Array<{keyId: string; jwk: JsonWebKey}>
   /**
    * Send run summaries of LandCat-synced scripts to the paired account. Local
    * off overrides the account's setting; on only matters if the account

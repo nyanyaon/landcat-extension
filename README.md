@@ -25,7 +25,7 @@ A fresh install puts two **sample scripts** in the library (`src/lib/samples.ts`
 
 Samples are seeded once, and only into an empty library: deleting them keeps them deleted, and upgrades never touch an existing library. The empty Scripts page offers **Add sample scripts** to put them back.
 
-LandCat no longer ships built-in templates (removed after 3.2.0). Scripts installed from templates in earlier versions keep working as ordinary scripts. Share scripts through import links or catalogs instead.
+LandCat no longer ships built-in templates (removed after 3.2.0). Scripts installed from templates in earlier versions keep working as ordinary scripts. Share scripts through import links, or assign them on LandCat web to accounts paired with this extension.
 
 ## Running scripts
 
@@ -62,7 +62,7 @@ The background owns a pluggable provider (`src/lib/entitlement/`). Only a run th
 
 There is no admin API on `window` in any build.
 
-## Import, catalogs and trust
+## Import and trust
 
 Nothing fetched is installed without the **review screen**: name, description, target pattern (broad patterns highlighted), publisher, version, updated time, size, SHA-256, source URL, trust label, full code (or a diff for updates) and a safety warning.
 
@@ -70,17 +70,18 @@ Nothing fetched is installed without the **review screen**: name, description, t
 - Limits: 1 MB response (streamed, enforced while reading), 100 scripts, 15 s timeout, field lengths (name 120, description 1000, pattern 500, code 200 000).
 - If the server does not allow cross-origin reads, LandCat offers **Allow and retry**, which asks for read access to that one origin.
 - Each installed script stores source URL, remote id, publisher, version, updated time, trust label and content hash. Re-importing detects duplicates: *identical* (offer reinstall), *update* (diff + restore point), *conflict* (same name from elsewhere → install as copy).
-- **Trust labels**: *Signed* (catalog signature verified with a key you configured), *Trusted origin* (origin you allowlisted, not signed), *Unsigned*, *Local dev*, *Akun LandCat* (synced from the paired account; SHA-256 checked).
-- **Catalogs**: no catalog is configured by default. Set one in Settings; LandCat reads `{address}/api/public/scripts`. Signed manifests carry `signature: {keyId, alg: 'ES256', value}` — an ECDSA P-256/SHA-256 signature over the canonical JSON (sorted keys) of `scripts`. A present-but-invalid signature blocks the whole catalog.
+- **Trust labels**: *Signed* (legacy: installed from a signed catalog before 3.5.0), *Trusted origin* (origin you allowlisted, not signed), *Unsigned*, *Local dev*, *Akun LandCat* (synced from the paired account; SHA-256 checked).
+- **Catalogs** were removed in 3.5.0. LandCat web retired `/api/public/scripts` (it answers `410 Gone`); scripts from LandCat arrive only through the paired account's signed library below.
 
 ## LandCat account (pairing and sync)
 
 Optional. Pairs this browser with a verified account on the LandCat web app (ADR-0012 there) so scripts assigned to that account are **offered** here.
 
 - **Pairing** starts on the LandCat page (*Extension Saya*): the page relays a 6-character code to the extension, which shows it in the side panel (*Akun LandCat*) next to the account origin. Press **Hubungkan** only if it matches the page, then allow the device on the page. The code can also be typed in Settings → Akun LandCat → *Hubungkan dengan kode*. PKCE S256; no password ever reaches the extension.
-- **Sync** (`GET /api/extension/v1/library`) runs on pairing, browser start, every 45 min, on request from the page and with *Sinkron sekarang*. Each script's SHA-256 is verified. New scripts and new versions go through the review screen (diff for updates; auto-run stays off); until approved, the installed version keeps running. Withdrawn scripts are labelled *Tidak lagi ditugaskan* and are never deleted automatically.
+- **Sync** (`GET /api/extension/v1/library`) runs on pairing, browser start, every 45 min, on request from the page and with *Sinkron sekarang*. The library must carry `signature: {keyId, alg: 'ES256', value}` — an ECDSA P-256/SHA-256 signature over the canonical JSON (keys sorted recursively) of `scripts` as received — made with a key pinned in the build (see *Signing keys*). A missing, unknown or invalid signature refuses the whole library (`SIGNATURE_MISSING`, `SIGNATURE_UNKNOWN_KEY`, `SIGNATURE_INVALID`, reported in the heartbeat); the last good library and every installed script stay as they were. Then each script's SHA-256 is verified. New scripts and new versions go through the review screen (diff for updates; auto-run stays off); until approved, the installed version keeps running. Withdrawn scripts are labelled *Tidak lagi ditugaskan* and are never deleted automatically.
 - **Sent to LandCat:** heartbeat (extension version, browser name + major version, revision of the LandCat scripts installed, sync status/error code) and — unless switched off by you or the account — run summaries of LandCat scripts only: script id/version, outcome, error code, hostname, dry run, start time, duration. Never URLs, page content, form values, logs, results or cookies.
 - **Tokens** live in `chrome.storage.local` (`landcat_link`); *Putuskan* deletes them (revoke the device on the web to cut it off server-side).
+- **Signing keys:** `src/lib/config.ts` → `LANDCAT_SIGNING_KEYS`, or `EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS` (JSON `[{"keyId", "jwk": {"kty": "EC", "crv": "P-256", "x", "y"}}]`; only public members are kept). Never read from the server or from settings. Production builds always require a signature; development builds require one once any key is pinned, and otherwise accept an unsigned library from a local LandCat without a signing key. LandCat web shows the public key in this exact shape under *Scripts → Extension → Pengiriman script*. During rotation, pin the old and new keys together.
 - **Origins:** `src/lib/config.ts` → `LANDCAT_PRODUCTION_ORIGINS` (`https://landcat.veeutech.app`) and `LANDCAT_DEV_ORIGIN` (`http://localhost:3000`, development builds; production builds only if listed in `EXTENSION_PUBLIC_LANDCAT_ORIGINS`). Each origin must also appear in `src/manifest.json` (bridge content script, `chromium:externally_connectable`, host permissions) — a unit test checks this.
 
 ## Library export / import
@@ -159,7 +160,7 @@ src/
   background/run-manager.ts  tab validation, entitlement authorize/settle, timeout, cancel, history
   background/autorun.ts    opt-in auto-run queue
   lib/                     executor, storage + migrations, validation, history, settings,
-                           entitlement/, import-scripts, catalog, bundle, samples, url-match, errors, diagnostics
+                           entitlement/, landcat/ (pairing, sync, signature), import-scripts, bundle, samples, url-match, errors, diagnostics
   ui/                      shared components (Button, Field, Dialog, Toast, badges), hooks, run client
   sidebar/                 manager app and views
   popup/                   toolbar popup
