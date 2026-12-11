@@ -23,7 +23,7 @@ describe('entryProblems', () => {
 })
 
 describe('installing a library offer', () => {
-  it('installs a paired offer, then updates it in place with auto-run off', async () => {
+  it('installs a paired offer, then updates it in place keeping its local settings', async () => {
     const installed = await imp.installCandidate(offer(), 'install')
     expect(installed.source).toMatchObject({kind: 'remote', url: LIB, remoteId: '7', version: '1', trust: 'paired'})
     await storage.patchScripts([installed.id], {autoRun: {enabled: true}})
@@ -31,7 +31,7 @@ describe('installing a library offer', () => {
     const updated = await imp.installCandidate(offer({status: 'update', existing: (await storage.getScript(installed.id))!}, {code: 'return 2', version: '2'}), 'update')
     expect(updated.id).toBe(installed.id)
     expect(updated.revision).toBe(2)
-    expect(updated.autoRun.enabled).toBe(false)
+    expect(updated.autoRun.enabled).toBe(true)
     expect(await storage.getAllScripts()).toHaveLength(1)
   })
 

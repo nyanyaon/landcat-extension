@@ -4,12 +4,10 @@
 // action per non-healthy state.
 
 import React, {useCallback, useState} from 'react'
-import {ArchiveRestore, CheckCircle2, Clock, Link2, Link2Off, Loader2, RefreshCw, ShieldOff, TriangleAlert, Unplug} from 'lucide-react'
+import {CheckCircle2, Clock, Link2, Link2Off, Loader2, RefreshCw, ShieldOff, TriangleAlert, Unplug} from 'lucide-react'
 import {readBuildConfig} from '../../lib/config'
 import {linkHealth, type LinkHealth, type LinkHealthKind} from '../../lib/landcat/health'
 import {requestLandcatConsent} from '../../lib/landcat/consent'
-import {offerToCandidate, type LibraryDiff} from '../../lib/landcat/sync'
-import type {LinkState} from '../../lib/landcat/store'
 import {send} from '../../lib/messages'
 import {Badge} from '../../ui/badges'
 import Button from '../../ui/Button'
@@ -26,7 +24,6 @@ export const HEALTH_ICON: Record<LinkHealthKind, typeof Clock> = {
   'pairing-failed': Link2Off,
   'never-synced': Clock,
   synced: CheckCircle2,
-  review: ArchiveRestore,
   failed: TriangleAlert,
   outdated: TriangleAlert,
   revoked: ShieldOff
@@ -44,7 +41,7 @@ export function hostOf(origin: string) {
 export function useLinkHealth() {
   const pairing = usePairing()
   const {link, snapshot, diff} = useLibraryDiff()
-  const health = linkHealth(link, diff, pairing)
+  const health = linkHealth(link, pairing)
   return {health, link, snapshot, diff, pairing}
 }
 
@@ -73,7 +70,7 @@ const UPDATE_MESSAGE: Record<UpdateCheck, string> = {
 }
 
 /** Handlers for every `LinkIntent`. `busy` is true while a sync or update check is in flight. */
-export function useLinkActions(link: LinkState | null, diff: LibraryDiff | null) {
+export function useLinkActions() {
   const nav = useNav()
   const toast = useToast()
   const [busy, setBusy] = useState<null | 'sync' | 'update'>(null)
@@ -96,12 +93,6 @@ export function useLinkActions(link: LinkState | null, diff: LibraryDiff | null)
     }
   }, [toast])
 
-  const review = useCallback(() => {
-    if (!link || !diff) return
-    const pending = diff.offers.filter((o) => o.status !== 'current')
-    nav.go({kind: 'review', candidates: pending.map((o) => offerToCandidate(o, link.origin)), origin: `Akun LandCat · ${hostOf(link.origin)}`})
-  }, [link, diff, nav])
-
   const update = useCallback(async () => {
     setBusy('update')
     try {
@@ -120,18 +111,16 @@ export function useLinkActions(link: LinkState | null, diff: LibraryDiff | null)
       switch (h.action?.intent) {
         case 'sync':
           return void sync()
-        case 'review':
-          return review()
         case 'update':
           return void update()
         case 'open':
           return open()
       }
     },
-    [sync, review, update, open]
+    [sync, update, open]
   )
 
-  return {busy, sync, review, update, open, run, updateMessage: updateResult ? UPDATE_MESSAGE[updateResult] : null}
+  return {busy, sync, update, open, run, updateMessage: updateResult ? UPDATE_MESSAGE[updateResult] : null}
 }
 
 /** Status word with icon; never colour alone. */
@@ -179,36 +168,32 @@ export function LinkStatusChip() {
 }
 
 /**
- * One notice above the library for a link that needs something: review,
- * a failed sync, an outdated extension, a revoked device or a failed
+ * One notice above the library for a link that needs something: a failed sync, an outdated extension, a revoked device or a failed
  * pairing. Healthy and not-connected links stay quiet.
  */
 export function LinkAttention() {
-  const {health, link, diff} = useLinkHealth()
-  const actions = useLinkActions(link, diff)
+  const {health} = useLinkHealth()
+  const actions = useLinkActions()
   if (LANDCAT_ORIGINS.length === 0) return null
   if (health.kind === 'synced' || health.kind === 'not-connected' || health.kind === 'never-synced' || health.kind === 'pairing') return null
 
-  const tone = health.kind === 'review' ? 'info' : 'err'
   const title =
-    health.kind === 'review'
-      ? `${(diff?.newCount ?? 0) + (diff?.updateCount ?? 0)} skrip dari LandCat menunggu tinjauan`
-      : health.kind === 'failed'
-        ? 'Sinkron gagal'
-        : health.kind === 'outdated'
-          ? 'Versi extension usang'
-          : health.kind === 'revoked'
-            ? 'Akses perangkat ini dicabut'
-            : 'Belum terhubung ke LandCat'
+    health.kind === 'failed'
+      ? 'Sinkron gagal'
+      : health.kind === 'outdated'
+        ? 'Versi extension usang'
+        : health.kind === 'revoked'
+          ? 'Akses perangkat ini dicabut'
+          : 'Belum terhubung ke LandCat'
   const pending = actions.busy !== null
   return (
     <Notice
-      tone={tone}
+      tone="err"
       title={title}
-      role={tone === 'err' ? 'status' : undefined}
+      role="status"
       action={
         health.action && (
-          <Button size="sm" variant={health.kind === 'review' ? 'primary' : 'secondary'} disabled={pending} onClick={() => actions.run(health)}>
+          <Button size="sm" variant="secondary" disabled={pending} onClick={() => actions.run(health)}>
             {pending ? <Loader2 className="motion-safe:animate-spin" aria-hidden="true" /> : health.action.intent === 'sync' ? <RefreshCw aria-hidden="true" /> : null}
             {actions.busy === 'sync' ? 'Menyinkronkan…' : actions.busy === 'update' ? 'Memeriksa…' : health.action.label}
           </Button>

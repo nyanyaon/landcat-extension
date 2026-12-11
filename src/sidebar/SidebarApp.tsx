@@ -11,7 +11,6 @@ import {PermitProvider} from './components/RunPermit'
 import TargetBar from './components/TargetBar'
 import {NavContext, TargetContext, type Nav, type Route, type Tab} from './nav'
 import History from './views/History'
-import ImportReview from './views/ImportReview'
 import {LandcatAccountView} from './views/LandcatAccount'
 import Library from './views/Library'
 import RunView from './views/RunView'
@@ -165,8 +164,6 @@ function View({route}: {route: Route}) {
       return <RunView runId={route.runId} title={route.title} />
     case 'record':
       return <RunView runId={route.id} title="" />
-    case 'review':
-      return <ImportReview candidates={route.candidates} origin={route.origin} />
     case 'landcat':
       return <LandcatAccountView />
   }

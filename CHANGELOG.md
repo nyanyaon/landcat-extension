@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.0 — 2026-12-11
+
+- **No review step.** Assigned scripts install and update automatically. After a sync whose library signature (pinned keys) and per-script SHA-256 both verify, the background worker installs every new assigned script (auto-run off) and replaces every installed one whose version or code changed, keeping its local settings, auto-run included (`applyLibrary` in `src/lib/landcat/sync.ts`). The snapshot is published only after applying, so the panel never shows a just-synced script as not installed. Withdrawn scripts are still never deleted.
+- **Removed:** the review screen (`ImportReview`, `DiffView`, `lib/diff.ts`), the *Perlu ditinjau* link state and its *Tinjau skrip* / *Tinjau pembaruan* actions, the *Tinjau* button on assigned rows, the *Tinjau perubahan* notice in script detail, `reviewSummary`, and the `reinstall` install action. `linkHealth(link, pairing)` no longer takes the diff.
+- **Install failures.** An entry that cannot be written stays listed (*Belum dipasang* / *Pembaruan tertunda*, no action), the installed version keeps running, and the sync is reported failed with `INSTALL_FAILED`; the next sync retries.
+- **Copy.** Account, settings, trust badge, empty states and error texts no longer promise a review. Deleting a script that is still assigned warns that the next sync installs it again.
+- **Tests:** `applyLibrary` (install, in-place update keeping auto-run, idempotent, partial failure); health tests drop the review state; install test expects auto-run kept on update.
+
 ## 3.5.1 — 2026-12-11
 
 - **Production signing key pinned.** 3.5.0 shipped with no library signing key, so store builds refused every library (`SIGNATURE_MISSING` / `SIGNATURE_UNKNOWN_KEY`) and could not sync. `LANDCAT_SIGNING_KEYS` now pins the public half of `landcat-2026-12` (P-256, `kty`/`crv`/`x`/`y` only). Development builds now also require a signed library unless `EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS` pins a local key, as documented.

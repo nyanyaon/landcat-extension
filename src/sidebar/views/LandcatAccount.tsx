@@ -6,7 +6,7 @@ import {Check, CircleSlash, Clock, Copy, KeyRound, Link2, ListChecks, Loader2, R
 import {send, type PublicPairing} from '../../lib/messages'
 import {normalizePairingCode, PAIRING_TTL_MS, splitPairingCode} from '../../lib/landcat/pairing'
 import {requestLandcatConsent} from '../../lib/landcat/consent'
-import {reviewSummary, type LinkHealth} from '../../lib/landcat/health'
+import type {LinkHealth} from '../../lib/landcat/health'
 import type {LibraryDiff} from '../../lib/landcat/sync'
 import type {LibrarySnapshot, LinkState} from '../../lib/landcat/store'
 import {updateSettings} from '../../lib/settings'
@@ -46,10 +46,12 @@ export function describeLinkError(code: string | null | undefined): string {
     case 'TIMEOUT':
       return 'LandCat tidak bisa dihubungi. Periksa koneksi internet, lalu coba lagi.'
     case 'HASH_MISMATCH':
-      return 'Isi sebagian skrip tidak cocok dengan sidik SHA-256-nya. Skrip itu tidak ditawarkan; skrip lain tetap bisa ditinjau.'
+      return 'Isi sebagian skrip tidak cocok dengan sidik SHA-256-nya. Skrip itu tidak dipasang; skrip lain tetap dipasang.'
+    case 'INSTALL_FAILED':
+      return 'Sebagian skrip yang ditugaskan tidak bisa dipasang di browser ini. Skrip lain tetap dipasang. Laporkan ke admin jika terus terjadi.'
     case 'SIGNATURE_INVALID':
     case 'SIGNATURE_MISSING':
-      return 'Daftar skrip dari LandCat tidak lolos pemeriksaan tanda tangan, jadi tidak ada yang ditawarkan. Skrip yang sudah terpasang tetap bisa dijalankan. Laporkan ke admin.'
+      return 'Daftar skrip dari LandCat tidak lolos pemeriksaan tanda tangan, jadi tidak ada yang dipasang atau diperbarui. Skrip yang sudah terpasang tetap bisa dijalankan. Laporkan ke admin.'
     case 'SIGNATURE_UNKNOWN_KEY':
       return 'Daftar skrip ditandatangani dengan kunci yang tidak dikenal versi extension ini. Skrip yang sudah terpasang tetap bisa dijalankan. Perbarui extension, atau laporkan ke admin.'
     case 'EXTENSION_OUTDATED':
@@ -366,7 +368,7 @@ function PairingFlow({pairing, onNewCode}: {pairing: PublicPairing; onNewCode: (
           Batal
         </Button>
       </div>
-      <p className="m-0 text-[12px] leading-snug text-muted">Tidak ada kata sandi yang diminta di sini. LandCat hanya mengirim skrip untuk ditinjau; tidak ada yang dipasang otomatis.</p>
+      <p className="m-0 text-[12px] leading-snug text-muted">Tidak ada kata sandi yang diminta di sini. Setelah terhubung, skrip yang ditugaskan admin terpasang otomatis; auto-run tetap mati sampai Anda menyalakannya.</p>
     </div>
   )
 }
@@ -413,7 +415,7 @@ function Connected({link, snapshot, diff, health}: {link: LinkState; snapshot: L
   const toast = useToast()
   const confirm = useConfirm()
   const {settings} = useSettings()
-  const actions = useLinkActions(link, diff)
+  const actions = useLinkActions()
   const syncing = actions.busy === 'sync'
   const pending = diff ? diff.offers.filter((o) => o.status !== 'current') : []
   const installed = diff ? diff.offers.filter((o) => o.existing).length : 0
@@ -500,19 +502,6 @@ function Connected({link, snapshot, diff, health}: {link: LinkState; snapshot: L
         </Notice>
       )}
 
-      {pending.length > 0 && diff && (
-        <Notice
-          tone="info"
-          title={`${pending.length} skrip menunggu tinjauan`}
-          action={
-            <Button size="sm" variant="primary" onClick={actions.review}>
-              {diff.updateCount > 0 ? 'Tinjau pembaruan' : 'Tinjau skrip'}
-            </Button>
-          }
-        >
-          {reviewSummary(diff)}
-        </Notice>
-      )}
       {diff && diff.withdrawn.length > 0 && (
         <Notice tone="info" title={`${diff.withdrawn.length} skrip tidak lagi ditugaskan`}>
           {diff.withdrawn.map((s) => s.name).join(', ')}. Tetap bisa dijalankan, tetapi tidak mendapat pembaruan lagi. Hapus dari halaman skripnya jika tidak diperlukan.

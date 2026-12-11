@@ -14,11 +14,11 @@ Script authors work on LandCat web (admins), not in the extension.
 
 ## Product Purpose
 
-LandCat (Land Administrator Catalyst) is a local-first browser extension that lets staff review and run small automation scripts on the page they have open — extract table rows to a file, validate or update records in bulk. Success is a clerk finishing a repetitive batch in minutes, knowing before every click exactly which page a script will act on and whether it will change server data.
+LandCat (Land Administrator Catalyst) is a local-first browser extension that lets staff run small automation scripts on the page they have open — extract table rows to a file, validate or update records in bulk. Success is a clerk finishing a repetitive batch in minutes, knowing before every click exactly which page a script will act on and whether it will change server data.
 
 ## Positioning
 
-Safety-first automation on live government records: every run is bound to one named tab, scripts that change server data are marked and can be dry-run first, nothing installs without review, and scripts come only from LandCat web. The extension is a paired execution client: it receives, reviews, runs and reports; it never authors, imports or edits code.
+Safety-first automation on live government records: every run is bound to one named tab, scripts that change server data are marked and can be dry-run first, and scripts come only from LandCat web, signed and hash-checked. The extension is a paired execution client: it receives, installs, runs and reports; it never authors, imports or edits code.
 
 ## Operating Context
 
@@ -31,7 +31,7 @@ Safety-first automation on live government records: every run is bound to one na
 
 - Stack: Extension.js, React 18, TypeScript, Tailwind CSS v4, lucide-react. Chromium MV3 + Firefox MV2 (128+).
 - No built-in templates or sample scripts. Whether a script changes data is inferred from its code. Dry run turns `LandCat.mutate`, clicks, and submits into reports.
-- Scripts arrive only through the paired account's signed library, each reviewed before install; JSON library export (no import); local run options; auto-run (off by default, specific pattern + confirmation). Scripts installed before 3.5.0 from elsewhere keep running, labelled legacy, and can't be edited.
+- Scripts arrive only through the paired account's signed library and install automatically once verified (no review step since 3.6.0; the admin's assignment is the approval); JSON library export (no import); local run options; auto-run (off by default, specific pattern + confirmation). Scripts installed before 3.5.0 from elsewhere keep running, labelled legacy, and can't be edited.
 - Entitlement providers: free (default), dev-credits (development only), remote.
 - Identity: the paired LandCat account (per-device pairing, ADR-0012). There is no separate extension sign-in.
 - UI language: English, with Indonesian domain terms kept as-is (Buku Tanah, Persil, Surat Ukur, Data Elektronik, Validasi, Mutakhirkan).

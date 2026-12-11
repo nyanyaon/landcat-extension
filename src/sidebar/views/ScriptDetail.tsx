@@ -8,7 +8,7 @@ import Button, {IconButton} from '../../ui/Button'
 import {useConfirm} from '../../ui/Dialog'
 import {Toggle} from '../../ui/Field'
 import {formatAgo, formatDuration} from '../../ui/format'
-import {offerToCandidate} from '../../lib/landcat/sync'
+import {isManagedScript} from '../../lib/landcat/sync'
 import {useHistory, useLibraryDiff, useScripts} from '../../ui/hooks'
 import {Disclosure, EmptyState, Facts, Menu, Notice, SectionTitle, ViewHeader} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
@@ -46,7 +46,16 @@ export default function ScriptDetail({id}: {id: string}) {
 
   async function onDelete() {
     if (!s) return
-    const ok = await confirm({title: `Delete “${s.name}”?`, body: 'This can’t be undone. Export it first if you may need it again. Its run history is kept.', confirmLabel: 'Delete', tone: 'danger'})
+    // Sync installs every assigned script, so deleting one that is still assigned only lasts until the next sync.
+    const stillAssigned = !!link && link.status === 'connected' && isManagedScript(s, link.origin) && !landcatWithdrawn
+    const ok = await confirm({
+      title: `Delete “${s.name}”?`,
+      body: stillAssigned
+        ? 'Skrip ini masih ditugaskan ke akun LandCat Anda, jadi dipasang lagi pada sinkron berikutnya. Minta admin mencabut penugasannya agar tidak kembali. Riwayat run tetap disimpan.'
+        : 'This can’t be undone. Export it first if you may need it again. Its run history is kept.',
+      confirmLabel: 'Delete',
+      tone: 'danger'
+    })
     if (!ok) return
     await deleteScript(s.id)
     toast('ok', `Deleted “${s.name}”.`)
@@ -77,18 +86,9 @@ export default function ScriptDetail({id}: {id: string}) {
         <p className="m-0 text-[13.5px] leading-relaxed text-muted">{s.description.trim() || 'No description.'}</p>
       </div>
 
-      {landcatUpdate && link && (
-        <Notice
-          tone="info"
-          title="Pembaruan tersedia dari LandCat"
-          action={
-            <Button size="sm" variant="primary" onClick={() => nav.go({kind: 'review', candidates: [offerToCandidate(landcatUpdate, link.origin)], origin: `Akun LandCat · ${hostOf(link.origin)}`})}>
-              Tinjau perubahan
-            </Button>
-          }
-        >
-          Versi {landcatUpdate.entry.version} siap ditinjau{installedVersion ? ` (terpasang: versi ${installedVersion})` : ''}. Kode yang terpasang tetap dipakai sampai Anda
-          menyetujui perubahannya; tidak ada yang diganti diam-diam.
+      {landcatUpdate && (
+        <Notice tone="info" title="Pembaruan tertunda">
+          Versi {landcatUpdate.entry.version} belum bisa dipasang{installedVersion ? `; versi ${installedVersion} tetap dipakai` : ''}. Sinkron berikutnya mencoba lagi.
         </Notice>
       )}
       {landcatWithdrawn && (
@@ -180,7 +180,7 @@ export default function ScriptDetail({id}: {id: string}) {
                       <TrustBadge trust={s.source.trust} />
                       <span className="break-all text-muted">{s.source.publisher || hostOf(s.source.url)}</span>
                     </span>
-                    {s.source.version && <span className="text-[12px] text-muted tabular-nums">Versi {s.source.version} · dipasang setelah Anda tinjau</span>}
+                    {s.source.version && <span className="text-[12px] text-muted tabular-nums">Versi {s.source.version}</span>}
                   </span>
                 ) : (
                   'Created in this browser'

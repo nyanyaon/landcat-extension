@@ -1,18 +1,18 @@
 # LandCat
 
-> Land Administrator Catalyst — a local-first browser extension for reviewing and running automation scripts on ATR/BPN (atrbpn.go.id) pages and other sites you explicitly allow.
+> Land Administrator Catalyst — a local-first browser extension for running automation scripts on ATR/BPN (atrbpn.go.id) pages and other sites you explicitly allow.
 
 Built with Extension.js, React 18, TypeScript, Tailwind CSS v4 and lucide-react. Chromium (MV3) and Firefox (MV2, 128+).
 
 ## Surfaces
 
-- **Side panel** — the manager: script library (search, filters, tags, favorites, bulk actions), run options, run view with cancel, run history, onboarding, review of LandCat offers, settings.
+- **Side panel** — the manager: script library (search, filters, tags, favorites, bulk actions), run options, run view with cancel, run history, onboarding, settings.
 - **Toolbar popup** — quick launcher for the current tab, with dry run and an inline destination check.
 - **Page panel** — a floating panel on `*.atrbpn.go.id` pages only, shown only when at least one enabled script matches the page (or an auto-run waits for confirmation). Nothing is injected into other sites.
 
 ## Where scripts come from
 
-Only from **LandCat web**. An admin publishes a script and assigns it to accounts there; this extension, once paired with a verified account, receives the signed library, and the user reviews each script before it is installed (see *LandCat account* below). There is no other way in: no samples, no editor or wizard, no import from a link, file or catalog, no duplicate, no restore of an earlier version, and the background runs only installed scripts (a `run:start` carrying code is refused). `saveScript` itself refuses any source but the paired account (`NOT_FROM_LANDCAT`).
+Only from **LandCat web**. An admin publishes a script and assigns it to accounts there; this extension, once paired with a verified account, receives the signed library and installs every assigned script that passes verification (see *LandCat account* below). There is no other way in: no samples, no editor or wizard, no import from a link, file or catalog, no duplicate, no restore of an earlier version, and the background runs only installed scripts (a `run:start` carrying code is refused). `saveScript` itself refuses any source but the paired account (`NOT_FROM_LANDCAT`).
 
 Locally a user can still turn a script on or off, favourite it, tag it, set its time limit and auto-run (**Run options**), export the library, and delete scripts.
 
@@ -57,9 +57,9 @@ The background owns a pluggable provider (`src/lib/entitlement/`). Only a run th
 
 There is no admin API on `window` in any build.
 
-## Review and trust
+## Trust
 
-Nothing from the library is installed without the **review screen**: name, description, target pattern (broad patterns highlighted), publisher, version, updated time, size, SHA-256, source, trust label, full code (or a diff for updates) and a safety warning. Updates keep the installed version running until approved and switch auto-run off.
+There is no review step (since 3.6.0). The admin's assignment on LandCat web is the approval: after a sync whose library signature and per-script SHA-256 both verify, new assigned scripts are installed with auto-run off, and changed ones are replaced in place, keeping their local settings (on/off, tags, time limit, auto-run). Script detail shows name, description, target pattern, safety tag, publisher, version and trust label before any run.
 
 - Each installed script stores source URL, remote id, publisher, version, updated time, trust label and content hash.
 - **Trust labels**: *Akun LandCat* (from the paired account's signed library; SHA-256 checked). Scripts installed before 3.5.0 may still carry *Signed*, *Trusted origin*, *Unsigned* or *Local dev*.
@@ -70,7 +70,7 @@ Nothing from the library is installed without the **review screen**: name, descr
 The only source of scripts. Pairs this browser with a verified account on the LandCat web app (ADR-0012 there) so scripts assigned to that account are **offered** here.
 
 - **Pairing** starts on the LandCat page (*Extension Saya*): the page relays a 6-character code to the extension, which shows it in the side panel (*Akun LandCat*) next to the account origin. Press **Hubungkan** only if it matches the page, then allow the device on the page. The code can also be typed in Settings → Akun LandCat → *Hubungkan dengan kode*. PKCE S256; no password ever reaches the extension.
-- **Sync** (`GET /api/extension/v1/library`) runs on pairing, browser start, every 45 min, on request from the page and with *Sinkron sekarang*. The library must carry `signature: {keyId, alg: 'ES256', value}` — an ECDSA P-256/SHA-256 signature over the canonical JSON (keys sorted recursively) of `scripts` as received — made with a key pinned in the build (see *Signing keys*). A missing, unknown or invalid signature refuses the whole library (`SIGNATURE_MISSING`, `SIGNATURE_UNKNOWN_KEY`, `SIGNATURE_INVALID`, reported in the heartbeat); the last good library and every installed script stay as they were. Then each script's SHA-256 is verified. New scripts and new versions go through the review screen (diff for updates; auto-run stays off); until approved, the installed version keeps running. Withdrawn scripts are labelled *Tidak lagi ditugaskan* and are never deleted automatically.
+- **Sync** (`GET /api/extension/v1/library`) runs on pairing, browser start, every 45 min, on request from the page and with *Sinkron sekarang*. The library must carry `signature: {keyId, alg: 'ES256', value}` — an ECDSA P-256/SHA-256 signature over the canonical JSON (keys sorted recursively) of `scripts` as received — made with a key pinned in the build (see *Signing keys*). A missing, unknown or invalid signature refuses the whole library (`SIGNATURE_MISSING`, `SIGNATURE_UNKNOWN_KEY`, `SIGNATURE_INVALID`, reported in the heartbeat); the last good library and every installed script stay as they were. Then each script's SHA-256 is verified. Then new scripts are installed and new versions applied (`applyLibrary`). An entry that cannot be written stays *Belum dipasang* / *Pembaruan tertunda*, the installed version keeps running, and the sync reports `INSTALL_FAILED`; the next sync retries. Withdrawn scripts are labelled *Tidak lagi ditugaskan* and are never deleted automatically. Deleting a script that is still assigned lasts only until the next sync.
 - **Sent to LandCat:** heartbeat (extension version, browser name + major version, revision of the LandCat scripts installed, sync status/error code) and — unless switched off by you or the account — run summaries of LandCat scripts only: script id/version, outcome, error code, hostname, dry run, start time, duration. Never URLs, page content, form values, logs, results or cookies.
 - **Tokens** live in `chrome.storage.local` (`landcat_link`); *Putuskan* deletes them (revoke the device on the web to cut it off server-side).
 - **Signing keys:** `src/lib/config.ts` → `LANDCAT_SIGNING_KEYS`, or `EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS` (JSON `[{"keyId", "jwk": {"kty": "EC", "crv": "P-256", "x", "y"}}]`; only public members are kept). Never read from the server or from settings. Production builds always require a signature; development builds require one once any key is pinned, and otherwise accept an unsigned library from a local LandCat without a signing key. LandCat web shows the public key in this exact shape under *Scripts → Extension → Pengiriman script*. During rotation, pin the old and new keys together.

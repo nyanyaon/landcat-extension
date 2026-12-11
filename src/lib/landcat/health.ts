@@ -15,13 +15,12 @@ export type LinkHealthKind =
   | 'pairing-failed'
   | 'never-synced'
   | 'synced'
-  | 'review'
   | 'failed'
   | 'outdated'
   | 'revoked'
 
 /** What the one next action does; the UI binds the handler. */
-export type LinkIntent = 'open' | 'sync' | 'review' | 'update'
+export type LinkIntent = 'open' | 'sync' | 'update'
 
 export type LinkHealth = {
   kind: LinkHealthKind
@@ -45,10 +44,10 @@ const INSTALLED_KEEP_RUNNING = 'Skrip yang sudah terpasang tetap bisa dijalankan
 
 /**
  * The account link as one state. Order matters: a pairing in progress wins
- * over a stored link (it is what the person is doing now), and a refusal by
- * the server wins over pending reviews.
+ * over a stored link (it is what the person is doing now). Sync installs
+ * what it verifies, so a healthy link has nothing waiting on the person.
  */
-export function linkHealth(link: LinkState | null, diff: LibraryDiff | null, pairing: PublicPairing | null = null): LinkHealth {
+export function linkHealth(link: LinkState | null, pairing: PublicPairing | null = null): LinkHealth {
   if (pairing && pairing.phase === 'failed')
     return {kind: 'pairing-failed', label: 'Belum terhubung', tone: 'err', action: {label: 'Lihat', intent: 'open'}, detail: 'Pemasangan terakhir tidak berhasil.'}
   if (pairing)
@@ -99,30 +98,15 @@ export function linkHealth(link: LinkState | null, diff: LibraryDiff | null, pai
       action: {label: 'Sinkronkan sekarang', intent: 'sync'},
       detail: 'Daftar skrip tersedia belum diambil dari LandCat.'
     }
-  const pending = diff ? diff.newCount + diff.updateCount : 0
-  if (pending > 0)
-    return {
-      kind: 'review',
-      label: 'Perlu ditinjau',
-      tone: 'accent',
-      action: {label: diff && diff.updateCount > 0 ? 'Tinjau pembaruan' : 'Tinjau skrip', intent: 'review'},
-      detail: reviewSummary(diff!)
-    }
-  return {kind: 'synced', label: 'Tersinkron', tone: 'ok', action: null, detail: 'Skrip tersedia sama dengan yang ditugaskan di LandCat.'}
-}
-
-/** "2 skrip baru · 1 pembaruan menunggu tinjauan." */
-export function reviewSummary(diff: Pick<LibraryDiff, 'newCount' | 'updateCount'>): string {
-  const parts = [diff.newCount ? `${diff.newCount} skrip baru` : '', diff.updateCount ? `${diff.updateCount} pembaruan` : ''].filter(Boolean)
-  return `${parts.join(' · ')} menunggu tinjauan. Tidak ada yang dipasang atau diganti sebelum Anda menyetujuinya.`
+  return {kind: 'synced', label: 'Tersinkron', tone: 'ok', action: null, detail: 'Skrip terpasang sama dengan yang ditugaskan di LandCat.'}
 }
 
 // ── Assigned-script lifecycle ──────────────────────────────────────────────
 
 /**
- * - `available`: assigned on LandCat, not installed here yet.
+ * - `available`: assigned on LandCat, not installed here (sync could not install it yet).
  * - `installed`: installed and identical to the assigned version.
- * - `update`: installed; a different version is assigned (installed keeps running).
+ * - `update`: installed; a different version is assigned that sync could not apply yet (installed keeps running).
  * - `withdrawn`: installed from the account, no longer assigned.
  * - `legacy`: not from the paired account (installed before 3.5.0, or from an earlier pairing's server).
  */

@@ -3,9 +3,10 @@ import {createHash} from 'node:crypto'
 import {describe, expect, it, vi} from 'vitest'
 import {installChromeMock} from './chrome-mock'
 
-installChromeMock()
+const mock = installChromeMock()
 const {normalizePairingCode, splitPairingCode, createPkcePair, pkceChallenge, browserLabel, PAIRING_ALPHABET} = await import('../../src/lib/landcat/pairing')
-const {revisionKey, heldRevision, verifyLibrary, diffLibrary, offerToCandidate, libraryUrl} = await import('../../src/lib/landcat/sync')
+const {revisionKey, heldRevision, verifyLibrary, diffLibrary, offerToCandidate, libraryUrl, applyLibrary} = await import('../../src/lib/landcat/sync')
+const storage = await import('../../src/lib/storage')
 const {summarizeRun, sanitizeQueued, runBatches, hostnameOnly, shouldShareRuns, RUN_BATCH_MAX} = await import('../../src/lib/landcat/runs')
 const {createTokenManager, DeviceRevokedError} = await import('../../src/lib/landcat/tokens')
 const {parseBridgeRequest, isAllowedBridgeOrigin, originOf, bridgeReply} = await import('../../src/lib/landcat/bridge')
@@ -264,7 +265,7 @@ describe('sync diffing', () => {
     await expect(verifyLibrary({nope: true}, ORIGIN, DEV)).rejects.toThrow('INVALID_RESPONSE')
   })
 
-  it('turns offers into review candidates that keep the server id and version', async () => {
+  it('turns offers into install candidates that keep the server id and version', async () => {
     const snapshot = await verifyLibrary(lib([{id: 2, version: 3, code: 'two v3'}]), ORIGIN, DEV)
     const existing = managed({remoteId: '2', version: '2', code: 'two v2'})
     const [offer] = diffLibrary(snapshot, [existing]).offers
@@ -275,6 +276,42 @@ describe('sync diffing', () => {
     expect(c.sourceUrl).toBe('https://landcat.veeutech.app/api/extension/v1/library')
     expect(c.entry).toMatchObject({remoteId: '2', version: '3', code: 'two v3'})
     expect(c.problems).toEqual([])
+  })
+})
+
+describe('applyLibrary', () => {
+  it('installs new scripts and applies updates without a review step, never deleting', async () => {
+    mock.reset()
+    const v1 = await verifyLibrary(lib([{id: 1, version: 1, code: 'one'}, {id: 2, version: 1, code: 'two'}]), ORIGIN, DEV)
+    expect(await applyLibrary(v1, await storage.getAllScripts())).toEqual({installed: 2, updated: 0, failed: []})
+    const first = await storage.getAllScripts()
+    expect(first.map((s) => s.code).sort()).toEqual(['one', 'two'])
+    expect(first.every((s) => s.source.kind === 'remote' && s.source.trust === 'paired' && !s.autoRun.enabled)).toBe(true)
+
+    const one = first.find((s) => s.code === 'one')!
+    await storage.patchScripts([one.id], {autoRun: {enabled: true}})
+    // Script 2 leaves the library; script 1 gets a new version.
+    const v2 = await verifyLibrary(lib([{id: 1, version: 2, code: 'one v2'}]), ORIGIN, DEV)
+    expect(await applyLibrary(v2, await storage.getAllScripts())).toEqual({installed: 0, updated: 1, failed: []})
+    const after = await storage.getAllScripts()
+    expect(after).toHaveLength(2)
+    const updated = after.find((s) => s.id === one.id)!
+    expect(updated.code).toBe('one v2')
+    expect(updated.source).toMatchObject({remoteId: '1', version: '2'})
+    expect(updated.autoRun.enabled).toBe(true)
+    expect(diffLibrary(v2, after).offers.every((o) => o.status === 'current')).toBe(true)
+
+    // Applying the same snapshot again changes nothing.
+    expect(await applyLibrary(v2, after)).toEqual({installed: 0, updated: 0, failed: []})
+  })
+
+  it('reports entries it cannot write and still applies the rest', async () => {
+    mock.reset()
+    const snapshot = await verifyLibrary(lib([{id: 1, version: 1, code: ''}, {id: 2, version: 1, code: 'two'}]), ORIGIN, DEV)
+    const r = await applyLibrary(snapshot, [])
+    expect(r.installed).toBe(1)
+    expect(r.failed.map((f) => f.id)).toEqual(['1'])
+    expect((await storage.getAllScripts()).map((s) => s.code)).toEqual(['two'])
   })
 })
 

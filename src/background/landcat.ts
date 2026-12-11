@@ -3,13 +3,13 @@
 //   pairing:   pair.begin (bridge) or typed code → user confirms → pair/claim
 //              with a PKCE S256 challenge → poll pair/token until the user
 //              allows the device on the web → tokens in storage.local
-//   sync:      GET library → verify signature (pinned keys) → verify SHA-256 → snapshot (offers are computed
-//              by the UI against the installed scripts) → GET me → heartbeat
-//              → flush run summaries
+//   sync:      GET library → verify signature (pinned keys) → verify SHA-256 → snapshot
+//              → install new / apply changed scripts (no review step, 3.6.0)
+//              → GET me → heartbeat → flush run summaries
 //   triggers:  pairing, browser startup, a periodic alarm, `landcat.sync`
 //              from the page, "Sinkron sekarang"
 //
-// Nothing here installs, updates or deletes a script.
+// Sync installs and updates assigned scripts; it never deletes one.
 
 import {readBuildConfig} from '../lib/config'
 import {recordDiagnostic} from '../lib/diagnostics'
@@ -32,7 +32,7 @@ import {
 } from '../lib/landcat/store'
 import {createTokenManager, DeviceRevokedError} from '../lib/landcat/tokens'
 import {LibrarySignatureError} from '../lib/landcat/signature'
-import {heldRevision, verifyLibrary} from '../lib/landcat/sync'
+import {applyLibrary, heldRevision, verifyLibrary} from '../lib/landcat/sync'
 import {getSettings} from '../lib/settings'
 import {getAllScripts, getScript} from '../lib/storage'
 import type {RunRecord} from '../lib/types'
@@ -290,10 +290,17 @@ export function syncNow(reason: SyncReason): Promise<void> {
       // library and every installed script stay as they were.
       const snapshot = await verifyLibrary(raw, link.origin, {keys: cfg.landcatSigningKeys, required: cfg.requireLibrarySignature})
       minVersion = snapshot.minVersion
+      // Apply before publishing the snapshot, so the side panel never shows a
+      // just-synced script as "not installed" while it is being written.
+      const applied = await applyLibrary(snapshot, await getAllScripts())
       await chrome.storage.local.set({[LINK_LIBRARY_KEY]: snapshot})
+      void recordDiagnostic('landcat.apply', {installed: applied.installed, updated: applied.updated, failed: applied.failed.length})
       if (snapshot.rejected.length > 0) {
         status = 'failed'
         errorCode = 'HASH_MISMATCH'
+      } else if (applied.failed.length > 0) {
+        status = 'failed'
+        errorCode = 'INSTALL_FAILED'
       }
       await refreshMe().catch((err) => {
         if (err instanceof DeviceRevokedError) throw err
