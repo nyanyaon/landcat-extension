@@ -1,5 +1,4 @@
 import {createContext, useCallback, useContext, useMemo} from 'react'
-import type {ImportCandidate} from '../lib/import-scripts'
 import {LandCatError} from '../lib/errors'
 import {codeSafety} from '../lib/safety'
 import type {ScriptSource} from '../lib/types'
@@ -17,7 +16,6 @@ export type Route =
   | {kind: 'options'; id: string}
   | {kind: 'run'; runId: string; title: string}
   | {kind: 'record'; id: string}
-  | {kind: 'review'; candidates: ImportCandidate[]; origin: string}
   | {kind: 'landcat'}
 
 export type Nav = {

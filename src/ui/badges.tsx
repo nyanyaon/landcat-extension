@@ -91,7 +91,7 @@ const TRUST: Record<SourceTrust, {tone: Tone; icon: typeof Clock; label: string;
     tone: 'accent',
     icon: Link2,
     label: 'Akun LandCat',
-    title: 'Dari pustaka akun LandCat yang terhubung. SHA-256 setiap skrip diperiksa; tetap ditinjau sebelum dipasang.'
+    title: 'Dari pustaka akun LandCat yang terhubung. Tanda tangan pustaka dan SHA-256 setiap skrip diperiksa sebelum dipasang.'
   }
 }
 

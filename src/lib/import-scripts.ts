@@ -1,11 +1,12 @@
-// Installing a script offered by the paired LandCat library, after review.
+// Installing a script from the paired LandCat library.
 //
 // Since 3.5.0 this is the only way code enters the extension (ADR-0012 in the
-// LandCat web repo): sync turns each library entry into an `ImportCandidate`
-// (`offerToCandidate` in `landcat/sync.ts`), the review screen shows it, and
-// `installCandidate` writes it. There is no import from a link, file, catalog
-// or editor. Fetching never saves anything; only `installCandidate` writes
-// storage, and storage itself refuses any source that is not the paired account.
+// LandCat web repo). Since 3.6.0 there is no review step: after a verified
+// sync (pinned signature, SHA-256 per script) the background worker turns
+// each new or changed library entry into an `ImportCandidate`
+// (`offerToCandidate` in `landcat/sync.ts`) and `installCandidate` writes it
+// (`applyLibrary`). There is no import from a link, file, catalog or editor;
+// storage itself refuses any source that is not the paired account.
 
 import {ErrorCode, LandCatError} from './errors'
 import {saveScript} from './storage'
@@ -48,9 +49,9 @@ export function entryProblems(e: RemoteEntry): string[] {
   return p
 }
 
-export type InstallAction = 'install' | 'update' | 'reinstall'
+export type InstallAction = 'install' | 'update'
 
-/** Persist a reviewed library offer. `update`/`reinstall` overwrite `existing` and switch its auto-run off. */
+/** Persist a library offer. `update` overwrites `existing` in place and keeps its local settings, auto-run included. */
 export async function installCandidate(c: ImportCandidate, action: InstallAction): Promise<Script> {
   if (c.trust !== 'paired' || !c.entry.remoteId) throw new LandCatError(ErrorCode.NOT_FROM_LANDCAT, 'Scripts can only be installed from your LandCat account.')
   if (c.problems.length > 0) throw new LandCatError(ErrorCode.INVALID_INPUT, c.problems[0])
@@ -69,8 +70,6 @@ export async function installCandidate(c: ImportCandidate, action: InstallAction
       trust: 'paired'
     }
   }
-  if ((action === 'update' || action === 'reinstall') && c.existing) {
-    return saveScript({...draft, id: c.existing.id, autoRun: {...c.existing.autoRun, enabled: false}})
-  }
+  if (action === 'update' && c.existing) return saveScript({...draft, id: c.existing.id})
   return saveScript(draft)
 }

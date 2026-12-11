@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest'
 import {installChromeMock} from './chrome-mock'
 
 installChromeMock()
-const {linkHealth, assignmentOf, splitLibrary, assignedEmptyReason, isOfflineCode, reviewSummary} = await import('../../src/lib/landcat/health')
+const {linkHealth, assignmentOf, splitLibrary, assignedEmptyReason, isOfflineCode} = await import('../../src/lib/landcat/health')
 const {diffLibrary, libraryUrl} = await import('../../src/lib/landcat/sync')
 const {emptySync} = await import('../../src/lib/landcat/store')
 type Script = import('../../src/lib/types').Script
@@ -84,17 +84,13 @@ const pairing = (phase: PublicPairing['phase'], errorCode: string | null = null)
 
 describe('linkHealth', () => {
   it('uses the shared vocabulary for every state, each non-healthy one with one action', () => {
-    const installed = [managed('a', '1', '1')]
-    const current = diffLibrary(snap([{id: '1', version: '1'}]), installed)
-    const pending = diffLibrary(snap([{id: '1', version: '2'}]), installed)
     const cases: Array<[ReturnType<typeof linkHealth>, string, string, string | null]> = [
-      [linkHealth(null, null), 'not-connected', 'Belum terhubung', 'Hubungkan'],
-      [linkHealth(link(), current), 'synced', 'Tersinkron', null],
-      [linkHealth(link(), pending), 'review', 'Perlu ditinjau', 'Tinjau pembaruan'],
-      [linkHealth(link({status: 'failed', errorCode: 'NETWORK'}), current), 'failed', 'Sinkron gagal', 'Coba sinkronkan lagi'],
-      [linkHealth(link({status: 'outdated', errorCode: 'EXTENSION_OUTDATED'}), current), 'outdated', 'Versi usang', 'Perbarui extension'],
-      [linkHealth(link({status: 'never', lastSuccessAt: null}), null), 'never-synced', 'Belum sinkron', 'Sinkronkan sekarang'],
-      [linkHealth(link({}, {status: 'revoked'}), null), 'revoked', 'Akses dicabut', 'Hubungkan ulang']
+      [linkHealth(null), 'not-connected', 'Belum terhubung', 'Hubungkan'],
+      [linkHealth(link()), 'synced', 'Tersinkron', null],
+      [linkHealth(link({status: 'failed', errorCode: 'NETWORK'})), 'failed', 'Sinkron gagal', 'Coba sinkronkan lagi'],
+      [linkHealth(link({status: 'outdated', errorCode: 'EXTENSION_OUTDATED'})), 'outdated', 'Versi usang', 'Perbarui extension'],
+      [linkHealth(link({status: 'never', lastSuccessAt: null})), 'never-synced', 'Belum sinkron', 'Sinkronkan sekarang'],
+      [linkHealth(link({}, {status: 'revoked'})), 'revoked', 'Akses dicabut', 'Hubungkan ulang']
     ]
     for (const [h, kind, label, action] of cases) {
       expect(h.kind).toBe(kind)
@@ -106,26 +102,26 @@ describe('linkHealth', () => {
 
   it('says installed scripts keep running when sync fails, is outdated or revoked', () => {
     for (const l of [link({status: 'failed', errorCode: 'HTTP_500'}), link({status: 'outdated'}), link({}, {status: 'revoked'})]) {
-      expect(linkHealth(l, null).detail).toMatch(/tetap bisa dijalankan/)
+      expect(linkHealth(l).detail).toMatch(/tetap bisa dijalankan/)
     }
-    expect(linkHealth(link({status: 'failed', errorCode: 'NETWORK'}), null).detail).toMatch(/tidak bisa dihubungi/)
-    expect(linkHealth(link({status: 'failed', errorCode: 'SIGNATURE_INVALID'}), null).detail).not.toMatch(/tidak bisa dihubungi/)
+    expect(linkHealth(link({status: 'failed', errorCode: 'NETWORK'})).detail).toMatch(/tidak bisa dihubungi/)
+    expect(linkHealth(link({status: 'failed', errorCode: 'SIGNATURE_INVALID'})).detail).not.toMatch(/tidak bisa dihubungi/)
   })
 
   it('a pairing in progress wins over a stored link; a failed one asks to look', () => {
-    expect(linkHealth(link(), null, pairing('confirm')).kind).toBe('pairing')
-    expect(linkHealth(null, null, pairing('waiting')).label).toBe('Menunggu izin')
-    expect(linkHealth(null, null, pairing('claiming')).action).toBeNull()
-    const failed = linkHealth(null, null, pairing('failed', 'CODE_MISMATCH'))
+    expect(linkHealth(link(), pairing('confirm')).kind).toBe('pairing')
+    expect(linkHealth(null, pairing('waiting')).label).toBe('Menunggu izin')
+    expect(linkHealth(null, pairing('claiming')).action).toBeNull()
+    const failed = linkHealth(null, pairing('failed', 'CODE_MISMATCH'))
     expect(failed.kind).toBe('pairing-failed')
     expect(failed.action?.intent).toBe('open')
   })
 
-  it('outdated and revoked take precedence over pending reviews', () => {
+  it('never asks the person to review: a library with new versions is still synced', () => {
     const pending = diffLibrary(snap([{id: '9', version: '1'}]), [])
-    expect(linkHealth(link({status: 'outdated'}), pending).kind).toBe('outdated')
-    expect(linkHealth(link({}, {status: 'revoked'}), pending).kind).toBe('revoked')
-    expect(linkHealth(link(), pending).action?.label).toBe('Tinjau skrip')
+    expect(pending.newCount).toBe(1)
+    expect(linkHealth(link()).kind).toBe('synced')
+    expect(linkHealth(link()).action).toBeNull()
   })
 })
 
@@ -178,6 +174,3 @@ describe('assignedEmptyReason', () => {
   })
 })
 
-it('reviewSummary never promises an install without approval', () => {
-  expect(reviewSummary({newCount: 2, updateCount: 1})).toBe('2 skrip baru · 1 pembaruan menunggu tinjauan. Tidak ada yang dipasang atau diganti sebelum Anda menyetujuinya.')
-})

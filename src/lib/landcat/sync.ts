@@ -1,14 +1,15 @@
-// Library sync: turn `GET library` into offers against the local library.
+// Library sync: verify `GET library`, then make the installed scripts match it.
 //
-// Sync only ever *offers*. A new script is "available" until the user reviews
-// and installs it; a new version of an installed script is "Pembaruan
-// tersedia" and the installed version keeps running until the user accepts
-// the diff; a script that left the library is "Tidak lagi ditugaskan" and is
-// never deleted by sync. Installing goes through the ordinary import review
-// (`ImportCandidate` → `installCandidate`), which keeps auto-run off.
+// There is no review step (3.6.0). Once the library passes the signature and
+// SHA-256 checks, `applyLibrary` installs every new assigned script and
+// replaces every installed one whose version or code changed. A new script
+// installs with auto-run off; an update keeps the script's local settings.
+// A script that left the library is "Tidak lagi ditugaskan" and is never
+// deleted by sync. An entry that cannot be installed stays "available" and
+// the sync is reported failed (`INSTALL_FAILED`).
 
 import {sha256Hex} from '../hash'
-import {entryProblems, type ImportCandidate} from '../import-scripts'
+import {entryProblems, installCandidate, type ImportCandidate} from '../import-scripts'
 import type {Script} from '../types'
 import {API_PREFIX} from './api'
 import {checkLibrarySignature, type SigningKey} from './signature'
@@ -144,7 +145,7 @@ export function diffLibrary(snapshot: LibrarySnapshot, installed: Script[]): Lib
   }
 }
 
-/** An offer as an import candidate, so it goes through the ordinary review screen. */
+/** An offer as an import candidate, the shape `installCandidate` writes. */
 export function offerToCandidate(offer: Offer, origin: string): ImportCandidate {
   const e = offer.entry
   const entry = {
@@ -167,4 +168,26 @@ export function offerToCandidate(offer: Offer, origin: string): ImportCandidate 
     existing: offer.existing,
     problems: entryProblems(entry)
   }
+}
+
+export type ApplyResult = {installed: number; updated: number; failed: Array<{id: string; name: string}>}
+
+/**
+ * Install every new offer and apply every update from a verified snapshot.
+ * Never throws: an entry that cannot be written is returned in `failed` and
+ * the rest still apply. Only called with a snapshot `verifyLibrary` produced.
+ */
+export async function applyLibrary(snapshot: LibrarySnapshot, installed: Script[]): Promise<ApplyResult> {
+  const result: ApplyResult = {installed: 0, updated: 0, failed: []}
+  for (const offer of diffLibrary(snapshot, installed).offers) {
+    if (offer.status === 'current') continue
+    try {
+      await installCandidate(offerToCandidate(offer, snapshot.origin), offer.status === 'update' ? 'update' : 'install')
+      if (offer.status === 'update') result.updated++
+      else result.installed++
+    } catch {
+      result.failed.push({id: offer.entry.id, name: offer.entry.name})
+    }
+  }
+  return result
 }

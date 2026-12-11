@@ -5,7 +5,7 @@ import {deleteScripts, isFromLandcat, patchScripts} from '../../lib/storage'
 import {matchesUrlPattern} from '../../lib/url-match'
 import type {RunRecord, Script} from '../../lib/types'
 import {assignedEmptyReason, assignmentOf, type Assignment} from '../../lib/landcat/health'
-import {offerToCandidate, type Offer} from '../../lib/landcat/sync'
+import type {Offer} from '../../lib/landcat/sync'
 import {Badge, LegacyBadge, SafetyTag, StatusStamp} from '../../ui/badges'
 import Button, {IconButton, TextButton} from '../../ui/Button'
 import {useConfirm} from '../../ui/Dialog'
@@ -14,7 +14,7 @@ import {formatAgo} from '../../ui/format'
 import {useHistory, useLibraryDiff, useScripts} from '../../ui/hooks'
 import {EmptyState, Menu, SectionTitle, Segmented} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
-import {hostOf, LinkAttention, useLinkActions} from '../components/LinkStatus'
+import {LinkAttention, useLinkActions} from '../components/LinkStatus'
 import {exportScripts} from '../download'
 import {useNav, useRunAction, useTarget} from '../nav'
 
@@ -26,7 +26,7 @@ export default function Library() {
   const {value: scripts, loaded} = useScripts()
   const {value: history} = useHistory()
   const {link, snapshot, diff} = useLibraryDiff()
-  const linkActions = useLinkActions(link, diff)
+  const linkActions = useLinkActions()
   const target = useTarget()
   const nav = useNav()
   const run = useRunAction()
@@ -56,15 +56,12 @@ export default function Library() {
     })
   }, [scripts, history, target, diff, link])
 
-  // Assigned on LandCat, not installed here yet: listed with a review action, never installed silently.
+  // Assigned on LandCat but not installed here: sync installs what it verifies, so these are the ones it could not write.
   const available = useMemo(() => {
     if (!diff || !link || link.status !== 'connected') return []
     const q = query.trim().toLowerCase()
     return diff.offers.filter((o) => o.status === 'new' && (!q || `${o.entry.name} ${o.entry.description} ${o.entry.urlPattern}`.toLowerCase().includes(q)))
   }, [diff, link, query])
-  const reviewOne = (o: Offer) => {
-    if (link) nav.go({kind: 'review', candidates: [offerToCandidate(o, link.origin)], origin: `Akun LandCat · ${hostOf(link.origin)}`})
-  }
 
   const counts = useMemo(
     () => ({
@@ -145,7 +142,7 @@ export default function Library() {
         <SectionTitle id="lib-available">Ditugaskan, belum dipasang</SectionTitle>
         <ul aria-labelledby="lib-available" className="m-0 flex list-none flex-col overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-[var(--shadow-sheet)]">
           {available.map((o) => (
-            <OfferRow key={o.entry.id} offer={o} onReview={() => reviewOne(o)} />
+            <OfferRow key={o.entry.id} offer={o} />
           ))}
         </ul>
       </div>
@@ -336,8 +333,8 @@ function ScriptRow({
           {!s.enabled && <span className="text-[12px] text-muted">· Off</span>}
           {version && <span className="text-[12px] text-faint tabular-nums">v{version}</span>}
           {assignment === 'update' && (
-            <Badge tone="accent" icon={RefreshCw} title={`Versi ${offer?.entry.version ?? 'baru'} siap ditinjau. Versi ${version ?? 'terpasang'} tetap dipakai sampai Anda menyetujuinya.`}>
-              Pembaruan tersedia
+            <Badge tone="accent" icon={RefreshCw} title={`Versi ${offer?.entry.version ?? 'baru'} belum bisa dipasang; versi ${version ?? 'terpasang'} tetap dipakai. Sinkron berikutnya mencoba lagi.`}>
+              Pembaruan tertunda
             </Badge>
           )}
           {!isFromLandcat(s.source) && <LegacyBadge />}
@@ -376,8 +373,8 @@ function ScriptRow({
   )
 }
 
-/** Assigned on LandCat but not installed here. The only action is review; nothing installs from the list. */
-function OfferRow({offer: {entry: e}, onReview}: {offer: Offer; onReview: () => void}) {
+/** Assigned on LandCat but not installed here, because sync could not write it. No action: the next sync retries. */
+function OfferRow({offer: {entry: e}}: {offer: Offer}) {
   const safety = codeSafety(e.code)
   const nameId = `offer-${e.id}`
   return (
@@ -392,14 +389,11 @@ function OfferRow({offer: {entry: e}, onReview}: {offer: Offer; onReview: () => 
           <span className="min-w-0 truncate text-[12px] text-muted" title={e.urlPattern || 'Runs on any page'}>
             {patternSite(e.urlPattern)}
           </span>
-          <Badge tone="neutral" icon={PackagePlus} title={`Dari ${e.publisher}. Belum ada di browser ini; tinjau kodenya sebelum dipasang.`}>
+          <Badge tone="neutral" icon={PackagePlus} title={`Dari ${e.publisher}. Belum bisa dipasang di browser ini; sinkron berikutnya mencoba lagi.`}>
             Belum dipasang · v{e.version}
           </Badge>
         </div>
       </div>
-      <Button className="shrink-0" onClick={onReview} aria-label={`Tinjau ${e.name}`}>
-        Tinjau
-      </Button>
     </li>
   )
 }
@@ -407,11 +401,11 @@ function OfferRow({offer: {entry: e}, onReview}: {offer: Offer; onReview: () => 
 const EMPTY: Record<ReturnType<typeof assignedEmptyReason>, {icon: typeof Inbox; title: string; body: string}> = {
   'never-synced': {icon: Clock, title: 'Belum sinkron', body: 'Daftar skrip tersedia belum diambil dari LandCat. Biasanya berjalan sendiri sesaat setelah terhubung.'},
   offline: {icon: CloudOff, title: 'LandCat tidak bisa dihubungi', body: 'Daftar skrip tersedia belum bisa diambil. Periksa koneksi internet, lalu coba sinkronkan lagi.'},
-  failed: {icon: TriangleAlert, title: 'Daftar skrip belum bisa diambil', body: 'Sinkron terakhir gagal, jadi belum ada skrip yang bisa ditinjau. Penjelasannya ada di Akun LandCat.'},
+  failed: {icon: TriangleAlert, title: 'Daftar skrip belum bisa diambil', body: 'Sinkron terakhir gagal, jadi belum ada skrip yang dipasang. Penjelasannya ada di Akun LandCat.'},
   'none-assigned': {
     icon: Inbox,
     title: 'Belum ada skrip yang ditugaskan',
-    body: 'Skrip yang ditugaskan admin ke akun LandCat Anda muncul di sini untuk ditinjau. Jika Anda menunggu skrip, minta admin menugaskannya di LandCat web.'
+    body: 'Skrip yang ditugaskan admin ke akun LandCat Anda terpasang di sini saat sinkron. Jika Anda menunggu skrip, minta admin menugaskannya di LandCat web.'
   }
 }
 
