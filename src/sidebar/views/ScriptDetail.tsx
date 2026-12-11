@@ -12,6 +12,7 @@ import {offerToCandidate} from '../../lib/landcat/sync'
 import {useHistory, useLibraryDiff, useScripts} from '../../ui/hooks'
 import {Disclosure, EmptyState, Facts, Menu, Notice, SectionTitle, ViewHeader} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
+import {hostOf} from '../components/LinkStatus'
 import {useNav, useRunAction, useTarget} from '../nav'
 
 export default function ScriptDetail({id}: {id: string}) {
@@ -40,6 +41,7 @@ export default function ScriptDetail({id}: {id: string}) {
 
   const safety = scriptSafety(s)
   const reasons = attentionReasons(s, {safety, lastRun: runs[0]}).filter((r) => r.id !== 'changes')
+  const installedVersion = s.source.kind === 'remote' ? s.source.version : undefined
   const here = !!target && (!s.urlPattern || matchesUrlPattern(s.urlPattern, target.url))
 
   async function onDelete() {
@@ -80,17 +82,27 @@ export default function ScriptDetail({id}: {id: string}) {
           tone="info"
           title="Pembaruan tersedia dari LandCat"
           action={
-            <Button size="sm" variant="primary" onClick={() => nav.go({kind: 'review', candidates: [offerToCandidate(landcatUpdate, link.origin)], origin: `Akun LandCat · ${new URL(link.origin).host}`})}>
+            <Button size="sm" variant="primary" onClick={() => nav.go({kind: 'review', candidates: [offerToCandidate(landcatUpdate, link.origin)], origin: `Akun LandCat · ${hostOf(link.origin)}`})}>
               Tinjau perubahan
             </Button>
           }
         >
-          Versi {landcatUpdate.entry.version} siap ditinjau. Versi yang terpasang tetap dipakai sampai Anda menyetujuinya.
+          Versi {landcatUpdate.entry.version} siap ditinjau{installedVersion ? ` (terpasang: versi ${installedVersion})` : ''}. Kode yang terpasang tetap dipakai sampai Anda
+          menyetujui perubahannya; tidak ada yang diganti diam-diam.
         </Notice>
       )}
       {landcatWithdrawn && (
-        <Notice tone="info" title="Tidak lagi ditugaskan">
-          Skrip ini sudah tidak ada di pustaka akun LandCat Anda dan tidak akan mendapat pembaruan. Hapus lewat menu di atas jika tidak diperlukan lagi.
+        <Notice
+          tone="info"
+          title="Tidak lagi ditugaskan"
+          action={
+            <Button size="sm" variant="danger" onClick={onDelete}>
+              <Trash2 aria-hidden="true" />
+              Hapus dari browser ini
+            </Button>
+          }
+        >
+          Skrip ini sudah tidak ada di pustaka akun LandCat Anda dan tidak mendapat pembaruan lagi. Masih bisa dijalankan sampai Anda menghapusnya.
         </Notice>
       )}
 
@@ -163,9 +175,12 @@ export default function ScriptDetail({id}: {id: string}) {
                 ) : s.source.kind === 'template' ? (
                   `Built-in template, version ${s.source.templateVersion}`
                 ) : s.source.kind === 'remote' ? (
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <TrustBadge trust={s.source.trust} />
-                    <span className="break-all text-muted">{s.source.publisher || new URL(s.source.url).host}</span>
+                  <span className="flex flex-col items-start gap-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <TrustBadge trust={s.source.trust} />
+                      <span className="break-all text-muted">{s.source.publisher || hostOf(s.source.url)}</span>
+                    </span>
+                    {s.source.version && <span className="text-[12px] text-muted tabular-nums">Versi {s.source.version} · dipasang setelah Anda tinjau</span>}
                   </span>
                 ) : (
                   'Created in this browser'

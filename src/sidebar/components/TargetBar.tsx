@@ -31,15 +31,22 @@ export default function TargetBar({target}: {target: TargetTab | null}) {
     }
   }
   return (
-    <div className="flex h-9 items-center gap-2 border-b border-border bg-surface-2/70 px-4 text-[12px]" aria-live="polite" aria-label="Target page">
+    <div role="status" className="flex h-9 items-center gap-2 border-b border-border bg-surface-2/70 px-4 text-[12px]" title={target?.url ? `${target.url}\n${detail}` : detail}>
       <span className="shrink-0 text-muted">Acting on</span>
+      {/* Truncates visually; the full host stays in the accessible text and the tooltip. */}
       <span className="min-w-0 flex-1 truncate font-semibold text-fg" title={target?.url}>
         {label}
       </span>
       <span className={`inline-flex shrink-0 items-center gap-1 ${tone}`} title={detail}>
         <Icon className="size-3.5" aria-hidden="true" />
-        <span className="max-[360px]:hidden">{detail}</span>
-        <span className="hidden max-[360px]:inline">{short}</span>
+        <span className="max-[360px]:hidden" aria-hidden="true">
+          {detail}
+        </span>
+        <span className="hidden max-[360px]:inline" aria-hidden="true">
+          {short}
+        </span>
+        {/* Screen readers always get the full state, whatever the width shows. */}
+        <span className="sr-only">: {detail}</span>
       </span>
     </div>
   )

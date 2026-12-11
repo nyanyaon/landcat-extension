@@ -1,29 +1,32 @@
 import React, {useMemo, useState} from 'react'
-import {ArchiveX, CheckSquare, RefreshCw, Inbox, Play, Power, PowerOff, Search, Star, Trash2, Upload, X, Link2} from 'lucide-react'
-import {attentionReasons, patternSite, scriptSafety, type Safety} from '../../lib/safety'
+import {ArchiveX, CheckSquare, Clock, CloudOff, Inbox, Link2, PackagePlus, Play, Power, PowerOff, RefreshCw, Search, Star, Trash2, TriangleAlert, Upload, X} from 'lucide-react'
+import {attentionReasons, codeSafety, patternSite, scriptSafety, type Safety} from '../../lib/safety'
 import {deleteScripts, isFromLandcat, patchScripts} from '../../lib/storage'
 import {matchesUrlPattern} from '../../lib/url-match'
 import type {RunRecord, Script} from '../../lib/types'
-import {offerToCandidate} from '../../lib/landcat/sync'
+import {assignedEmptyReason, assignmentOf, type Assignment} from '../../lib/landcat/health'
+import {offerToCandidate, type Offer} from '../../lib/landcat/sync'
 import {Badge, LegacyBadge, SafetyTag, StatusStamp} from '../../ui/badges'
 import Button, {IconButton, TextButton} from '../../ui/Button'
 import {useConfirm} from '../../ui/Dialog'
 import {inputCls} from '../../ui/Field'
 import {formatAgo} from '../../ui/format'
 import {useHistory, useLibraryDiff, useScripts} from '../../ui/hooks'
-import {EmptyState, Menu, Notice, Segmented} from '../../ui/kit'
+import {EmptyState, Menu, SectionTitle, Segmented} from '../../ui/kit'
 import {useToast} from '../../ui/Toast'
+import {hostOf, LinkAttention, useLinkActions} from '../components/LinkStatus'
 import {exportScripts} from '../download'
 import {useNav, useRunAction, useTarget} from '../nav'
 
 type Filter = 'all' | 'favorites' | 'safe' | 'attention'
 
-type Row = {script: Script; safety: Safety; attention: string[]; lastRun?: RunRecord; here: boolean; landcat?: 'update' | 'withdrawn'}
+type Row = {script: Script; safety: Safety; attention: string[]; lastRun?: RunRecord; here: boolean; assignment: Exclude<Assignment, 'available'>; offer: Offer | null}
 
 export default function Library() {
   const {value: scripts, loaded} = useScripts()
   const {value: history} = useHistory()
-  const {link, diff} = useLibraryDiff()
+  const {link, snapshot, diff} = useLibraryDiff()
+  const linkActions = useLinkActions(link, diff)
   const target = useTarget()
   const nav = useNav()
   const run = useRunAction()
@@ -36,8 +39,6 @@ export default function Library() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
   const rows = useMemo<Row[]>(() => {
-    const updates = new Set(diff?.offers.filter((o) => o.status === 'update' && o.existing).map((o) => o.existing!.id))
-    const withdrawn = new Set(diff?.withdrawn.map((s) => s.id))
     const last = new Map<string, RunRecord>()
     for (const r of history) if (r.scriptId && !last.has(r.scriptId)) last.set(r.scriptId, r)
     return scripts.map((s) => {
@@ -49,12 +50,21 @@ export default function Library() {
         lastRun,
         attention: attentionReasons(s, {safety, lastRun}).map((r) => r.text),
         here: !!target && !!s.urlPattern && matchesUrlPattern(s.urlPattern, target.url),
-        landcat: updates.has(s.id) ? ('update' as const) : withdrawn.has(s.id) ? ('withdrawn' as const) : undefined
+        assignment: assignmentOf(s, diff, link?.origin),
+        offer: diff?.offers.find((o) => o.existing?.id === s.id) ?? null
       }
     })
-  }, [scripts, history, target, diff])
+  }, [scripts, history, target, diff, link])
 
-  const pending = diff && link ? diff.offers.filter((o) => o.status !== 'current') : []
+  // Assigned on LandCat, not installed here yet: listed with a review action, never installed silently.
+  const available = useMemo(() => {
+    if (!diff || !link || link.status !== 'connected') return []
+    const q = query.trim().toLowerCase()
+    return diff.offers.filter((o) => o.status === 'new' && (!q || `${o.entry.name} ${o.entry.description} ${o.entry.urlPattern}`.toLowerCase().includes(q)))
+  }, [diff, link, query])
+  const reviewOne = (o: Offer) => {
+    if (link) nav.go({kind: 'review', candidates: [offerToCandidate(o, link.origin)], origin: `Akun LandCat · ${hostOf(link.origin)}`})
+  }
 
   const counts = useMemo(
     () => ({
@@ -84,6 +94,18 @@ export default function Library() {
           a.script.name.localeCompare(b.script.name)
       )
   }, [rows, query, filter])
+
+  // Scripts from the paired account and legacy installs are listed apart: they don't carry the same trust.
+  const sections = useMemo(() => {
+    const fromAccount = visible.filter((r) => r.assignment !== 'legacy')
+    const legacy = visible.filter((r) => r.assignment === 'legacy')
+    return [
+      {id: 'account', title: 'Dari akun LandCat', rows: fromAccount},
+      {id: 'legacy', title: 'Lama · bukan dari LandCat', rows: legacy}
+    ].filter((sec) => sec.rows.length > 0)
+  }, [visible])
+
+  const titled = sections.length > 1 || (filter === 'all' && !selecting && available.length > 0)
 
   const selectedScripts = scripts.filter((s) => selected.has(s.id))
   const toggleSelect = (id: string) =>
@@ -117,6 +139,18 @@ export default function Library() {
     toast('ok', `${enabled ? 'Turned on' : 'Turned off'} ${selected.size} script${selected.size === 1 ? '' : 's'}.`)
   }
 
+  const availableList =
+    available.length > 0 ? (
+      <div className="flex flex-col gap-1.5">
+        <SectionTitle id="lib-available">Ditugaskan, belum dipasang</SectionTitle>
+        <ul aria-labelledby="lib-available" className="m-0 flex list-none flex-col overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-[var(--shadow-sheet)]">
+          {available.map((o) => (
+            <OfferRow key={o.entry.id} offer={o} onReview={() => reviewOne(o)} />
+          ))}
+        </ul>
+      </div>
+    ) : null
+
   if (!loaded) return <div className="h-20 animate-pulse rounded-xl bg-surface-2" aria-busy="true" />
 
   return (
@@ -135,43 +169,31 @@ export default function Library() {
         />
       </div>
 
-      {pending.length > 0 && link && (
-        <Notice
-          tone="info"
-          title={`${pending.length} skrip dari LandCat menunggu tinjauan`}
-          action={
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() =>
-                nav.go({kind: 'review', candidates: pending.map((o) => offerToCandidate(o, link.origin)), origin: `Akun LandCat · ${new URL(link.origin).host}`})
-              }
-            >
-              Tinjau
-            </Button>
-          }
-        >
-          Tidak ada yang dipasang atau diganti sebelum Anda menyetujuinya.
-        </Notice>
-      )}
+      <LinkAttention />
 
       {scripts.length === 0 ? (
-        <EmptyState
-          icon={<Inbox />}
-          title="No scripts yet"
-          actions={
-            link ? undefined : (
-              <Button variant="primary" onClick={() => nav.go({kind: 'landcat'})}>
-                <Link2 aria-hidden="true" />
-                Hubungkan akun LandCat
-              </Button>
-            )
-          }
-        >
-          {link
-            ? 'Scripts your Kantah assigns to your LandCat account appear here for review. If you expect one, ask your Kantah admin to assign it on LandCat web.'
-            : 'Scripts come only from your Kantah, through your LandCat account. Connect this browser to receive the scripts assigned to you. Nothing runs until you press Run.'}
-        </EmptyState>
+        available.length > 0 ? (
+          availableList
+        ) : link && link.status === 'connected' ? (
+          <AssignedEmpty reason={assignedEmptyReason(link, snapshot)} syncing={linkActions.busy === 'sync'} onSync={() => void linkActions.sync()} />
+        ) : (
+          <EmptyState
+            icon={<Inbox />}
+            title="No scripts yet"
+            actions={
+              link ? undefined : (
+                <Button variant="primary" onClick={() => nav.go({kind: 'landcat'})}>
+                  <Link2 aria-hidden="true" />
+                  Hubungkan akun LandCat
+                </Button>
+              )
+            }
+          >
+            {link
+              ? 'Scripts your Kantah assigns to your LandCat account appear here for review. Reconnect this browser to receive them again.'
+              : 'Scripts come only from your Kantah, through your LandCat account. Connect this browser to receive the scripts assigned to you. Nothing runs until you press Run.'}
+          </EmptyState>
+        )
       ) : (
         <>
           <div className="relative">
@@ -221,6 +243,8 @@ export default function Library() {
             </div>
           )}
 
+          {filter === 'all' && !selecting && availableList}
+
           {visible.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border-strong px-4 py-6 text-center text-[13px] text-muted">
               {filter === 'attention' && !query ? 'Nothing needs your attention right now.' : 'No scripts match.'}{' '}
@@ -234,19 +258,29 @@ export default function Library() {
               </TextButton>
             </div>
           ) : (
-            <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-[var(--shadow-sheet)]" aria-label="Scripts">
-              {visible.map((r) => (
-                <ScriptRow
-                  key={r.script.id}
-                  row={r}
-                  selecting={selecting}
-                  selected={selected.has(r.script.id)}
-                  onSelect={() => toggleSelect(r.script.id)}
-                  onOpen={() => nav.go({kind: 'script', id: r.script.id})}
-                  onRun={() => run(r.script)}
-                />
+            <div className="flex flex-col gap-3">
+              {sections.map((sec) => (
+                <div key={sec.id} className="flex flex-col gap-1.5">
+                  {titled && <SectionTitle id={`lib-${sec.id}`}>{sec.title}</SectionTitle>}
+                  <ul
+                    {...(titled ? {'aria-labelledby': `lib-${sec.id}`} : {'aria-label': 'Scripts'})}
+                    className="m-0 flex list-none flex-col overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-[var(--shadow-sheet)]"
+                  >
+                    {sec.rows.map((r) => (
+                      <ScriptRow
+                        key={r.script.id}
+                        row={r}
+                        selecting={selecting}
+                        selected={selected.has(r.script.id)}
+                        onSelect={() => toggleSelect(r.script.id)}
+                        onOpen={() => nav.go({kind: 'script', id: r.script.id})}
+                        onRun={() => run(r.script)}
+                      />
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </>
       )}
@@ -255,7 +289,7 @@ export default function Library() {
 }
 
 function ScriptRow({
-  row: {script: s, safety, attention, lastRun, here, landcat},
+  row: {script: s, safety, attention, lastRun, here, assignment, offer},
   selecting,
   selected,
   onSelect,
@@ -270,6 +304,7 @@ function ScriptRow({
   onRun: () => void
 }) {
   const nameId = `script-${s.id}`
+  const version = s.source.kind === 'remote' && isFromLandcat(s.source) ? s.source.version : undefined
   const purpose = s.description.trim() || (safety === 'changes' ? 'Changes records on the page.' : 'Reads data from the page.')
   return (
     <li
@@ -299,13 +334,14 @@ function ScriptRow({
             {here ? <span className="font-medium text-accent">This page</span> : patternSite(s.urlPattern)}
           </span>
           {!s.enabled && <span className="text-[12px] text-muted">· Off</span>}
-          {landcat === 'update' && (
-            <Badge tone="accent" icon={RefreshCw}>
+          {version && <span className="text-[12px] text-faint tabular-nums">v{version}</span>}
+          {assignment === 'update' && (
+            <Badge tone="accent" icon={RefreshCw} title={`Versi ${offer?.entry.version ?? 'baru'} siap ditinjau. Versi ${version ?? 'terpasang'} tetap dipakai sampai Anda menyetujuinya.`}>
               Pembaruan tersedia
             </Badge>
           )}
           {!isFromLandcat(s.source) && <LegacyBadge />}
-          {landcat === 'withdrawn' && (
+          {assignment === 'withdrawn' && (
             <Badge tone="neutral" icon={ArchiveX}>
               Tidak lagi ditugaskan
             </Badge>
@@ -337,5 +373,66 @@ function ScriptRow({
         </Button>
       )}
     </li>
+  )
+}
+
+/** Assigned on LandCat but not installed here. The only action is review; nothing installs from the list. */
+function OfferRow({offer: {entry: e}, onReview}: {offer: Offer; onReview: () => void}) {
+  const safety = codeSafety(e.code)
+  const nameId = `offer-${e.id}`
+  return (
+    <li aria-labelledby={nameId} className="flex items-start gap-3 border-t border-border px-3.5 py-3 first:border-t-0">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p id={nameId} className="m-0 truncate text-[14px] leading-snug font-semibold">
+          {e.name}
+        </p>
+        {e.description.trim() && <p className="m-0 line-clamp-2 text-[12.5px] leading-snug text-muted">{e.description}</p>}
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <SafetyTag safety={safety} size="sm" />
+          <span className="min-w-0 truncate text-[12px] text-muted" title={e.urlPattern || 'Runs on any page'}>
+            {patternSite(e.urlPattern)}
+          </span>
+          <Badge tone="neutral" icon={PackagePlus} title={`Dari ${e.publisher}. Belum ada di browser ini; tinjau kodenya sebelum dipasang.`}>
+            Belum dipasang · v{e.version}
+          </Badge>
+        </div>
+      </div>
+      <Button className="shrink-0" onClick={onReview} aria-label={`Tinjau ${e.name}`}>
+        Tinjau
+      </Button>
+    </li>
+  )
+}
+
+const EMPTY: Record<ReturnType<typeof assignedEmptyReason>, {icon: typeof Inbox; title: string; body: string}> = {
+  'never-synced': {icon: Clock, title: 'Belum sinkron', body: 'Daftar skrip tersedia belum diambil dari LandCat. Biasanya berjalan sendiri sesaat setelah terhubung.'},
+  offline: {icon: CloudOff, title: 'LandCat tidak bisa dihubungi', body: 'Daftar skrip tersedia belum bisa diambil. Periksa koneksi internet, lalu coba sinkronkan lagi.'},
+  failed: {icon: TriangleAlert, title: 'Daftar skrip belum bisa diambil', body: 'Sinkron terakhir gagal, jadi belum ada skrip yang bisa ditinjau. Penjelasannya ada di Akun LandCat.'},
+  'none-assigned': {
+    icon: Inbox,
+    title: 'Belum ada skrip yang ditugaskan',
+    body: 'Skrip yang ditugaskan Kantah ke akun LandCat Anda muncul di sini untuk ditinjau. Jika Anda menunggu skrip, minta admin Kantah menugaskannya di LandCat web.'
+  }
+}
+
+/** Empty assigned library, saying which empty it is. Failed syncs carry their action in the notice above. */
+function AssignedEmpty({reason, syncing, onSync}: {reason: ReturnType<typeof assignedEmptyReason>; syncing: boolean; onSync: () => void}) {
+  const e = EMPTY[reason]
+  const Icon = e.icon
+  return (
+    <EmptyState
+      icon={<Icon />}
+      title={e.title}
+      actions={
+        reason === 'never-synced' || reason === 'none-assigned' ? (
+          <Button variant={reason === 'never-synced' ? 'primary' : 'secondary'} onClick={onSync} disabled={syncing}>
+            <RefreshCw aria-hidden="true" className={syncing ? 'motion-safe:animate-spin' : ''} />
+            {syncing ? 'Menyinkronkan…' : reason === 'never-synced' ? 'Sinkronkan sekarang' : 'Periksa lagi'}
+          </Button>
+        ) : undefined
+      }
+    >
+      {e.body}
+    </EmptyState>
   )
 }

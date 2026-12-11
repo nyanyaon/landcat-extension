@@ -1,9 +1,9 @@
 import React, {useState} from 'react'
-import {Copy, FlaskConical, Play, Square} from 'lucide-react'
+import {Copy, FlaskConical, Globe, Play, Square} from 'lucide-react'
 import {describeError} from '../../lib/errors'
 import {scriptSafety} from '../../lib/safety'
 import type {RunRecord} from '../../lib/types'
-import {StatusStamp} from '../../ui/badges'
+import {SafetyTag, StatusStamp} from '../../ui/badges'
 import Button from '../../ui/Button'
 import {formatDateTime, formatDuration, formatResult} from '../../ui/format'
 import {useHistory, useScripts} from '../../ui/hooks'
@@ -69,14 +69,19 @@ export default function RunView({runId, title}: {runId: string; title: string}) 
       <ViewHeader id="run-title" title={rec?.scriptName || title || 'Run'} onBack={nav.back} />
 
       <div className="flex flex-col gap-3" aria-live="polite">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <StatusStamp status={rec?.status ?? 'running'} dryRun={rec?.dryRun} />
           {rec?.dryRun && rec.status !== 'success' && <span className="text-[12px] font-medium text-accent">Dry run</span>}
-          <span className="text-[12px] text-muted">
-            {rec?.targetHost || ''}
-            {rec && rec.status !== 'running' ? ` · ${formatDuration(rec.durationMs)}` : ''}
-          </span>
+          {script && !rec?.dryRun && <SafetyTag safety={scriptSafety(script)} size="sm" />}
+          {rec && rec.status !== 'running' && <span className="text-[12px] text-muted tabular-nums">{formatDuration(rec.durationMs)}</span>}
         </div>
+        {rec?.targetHost && (
+          <p className="m-0 flex min-w-0 items-center gap-1.5 text-[12px] text-muted" title={rec.targetUrl || rec.targetHost}>
+            <Globe className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="shrink-0">{running ? 'Running on' : 'Ran on'}</span>
+            <span className="min-w-0 truncate font-semibold text-fg">{rec.targetHost}</span>
+          </p>
+        )}
 
         {running ? (
           <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface px-4 py-4 shadow-[var(--shadow-sheet)]">
@@ -86,15 +91,22 @@ export default function RunView({runId, title}: {runId: string; title: string}) 
             <p className="m-0 text-[13px] text-muted">
               {rec ? 'Running on the page. Keep the tab open; you can keep working in other tabs.' : 'Starting… checking the page and permissions.'}
             </p>
-            <Button variant="danger" className="self-start" onClick={onCancel} disabled={cancelling || !rec}>
-              <Square className="fill-current" aria-hidden="true" />
-              {cancelling ? 'Stopping…' : 'Cancel run'}
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <Button variant="danger" onClick={onCancel} disabled={cancelling || !rec}>
+                <Square className="fill-current" aria-hidden="true" />
+                {cancelling ? 'Stopping…' : 'Cancel run'}
+              </Button>
+              {changes && !rec?.dryRun && <span className="text-[12px] text-muted">Stops after the current step. Finished steps stay done.</span>}
+            </div>
           </div>
         ) : (
           head && (
             <Notice tone={head.tone} title={head.title} role={head.tone === 'err' ? 'alert' : undefined}>
-              {head.tone === 'err' && (ADVICE[rec!.errorCode ?? ''] ?? 'Try again. If it keeps failing, copy the details below for whoever maintains the script.')}
+              {head.tone === 'err' && (ADVICE[rec!.errorCode ?? ''] ?? 'Try again. If it keeps failing, copy the technical details below for your Kantah admin.')}
+              {rec!.status === 'cancelled' &&
+                (changes && !rec!.dryRun
+                  ? `Steps that finished before you cancelled stay done on ${rec!.targetHost || 'the page'}. Check the page before running again.`
+                  : 'Nothing else runs. Website data stays as it is.')}
             </Notice>
           )
         )}
