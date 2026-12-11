@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.5.1 — 2026-12-11
+
+- **Production signing key pinned.** 3.5.0 shipped with no library signing key, so store builds refused every library (`SIGNATURE_MISSING` / `SIGNATURE_UNKNOWN_KEY`) and could not sync. `LANDCAT_SIGNING_KEYS` now pins the public half of `landcat-2026-12` (P-256, `kty`/`crv`/`x`/`y` only). Development builds now also require a signed library unless `EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS` pins a local key, as documented.
+- **Tests:** the pinned key carries no private member and round-trips through `parseSigningKeys`.
+
 ## 3.5.0 — 2026-12-11
 
 Web ↔ extension UX: the LandCat link and the run journey are easier to read at 320–480 px.
