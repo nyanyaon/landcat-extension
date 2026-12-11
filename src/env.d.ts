@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly EXTENSION_PUBLIC_DEV_CREDIT_SECRET?: string
   readonly EXTENSION_PUBLIC_ENTITLEMENT_URL?: string
   readonly EXTENSION_PUBLIC_LANDCAT_ORIGINS?: string
+  /** JSON list of {keyId, jwk} public keys the LandCat library must be signed with. */
+  readonly EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS?: string
   readonly [key: string]: string | undefined
 }
 

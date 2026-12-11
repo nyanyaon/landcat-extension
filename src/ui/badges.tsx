@@ -1,5 +1,5 @@
 import React from 'react'
-import {Ban, Check, Link2, CircleSlash, Clock, FlaskConical, Loader2, PenLine, ShieldAlert, ShieldCheck, ShieldQuestion, SkipForward, X} from 'lucide-react'
+import {Ban, Check, Link2, CircleSlash, Clock, FlaskConical, History, Loader2, PenLine, ShieldAlert, ShieldCheck, ShieldQuestion, SkipForward, X} from 'lucide-react'
 import type {Safety} from '../lib/safety'
 import type {RunStatus, SourceTrust} from '../lib/types'
 
@@ -83,8 +83,8 @@ export function RunStatusBadge({status}: {status: RunStatus}) {
 }
 
 const TRUST: Record<SourceTrust, {tone: Tone; icon: typeof Clock; label: string; title: string}> = {
-  signed: {tone: 'ok', icon: ShieldCheck, label: 'Signed', title: 'Catalog signature verified with a key you configured.'},
-  allowlisted: {tone: 'accent', icon: ShieldCheck, label: 'Trusted origin', title: 'From an origin you marked as trusted. Not signed.'},
+  signed: {tone: 'ok', icon: ShieldCheck, label: 'Signed', title: 'Installed from a signed catalog. Catalogs are no longer supported; LandCat scripts now arrive through Akun LandCat.'},
+  allowlisted: {tone: 'accent', icon: ShieldCheck, label: 'Trusted origin', title: 'Imported before 3.5.0 from an origin marked as trusted. Not signed. Imports are no longer supported.'},
   unsigned: {tone: 'err', icon: ShieldAlert, label: 'Unsigned', title: 'Origin and integrity are not verified. Review the code before running.'},
   'local-dev': {tone: 'neutral', icon: ShieldQuestion, label: 'Local dev', title: 'From a localhost development server.'},
   paired: {
@@ -100,6 +100,19 @@ export function TrustBadge({trust}: {trust: SourceTrust}) {
   return (
     <Badge tone={t.tone} icon={t.icon} title={t.title}>
       {t.label}
+    </Badge>
+  )
+}
+
+/**
+ * A script installed before 3.5.0 from somewhere other than the paired LandCat account
+ * (sample, written here, imported, catalog). It keeps running, but nothing can change its
+ * code and no new ones can be added.
+ */
+export function LegacyBadge() {
+  return (
+    <Badge tone="neutral" icon={History} title="Dipasang sebelum LandCat 3.5.0 dari luar akun LandCat. Tetap bisa dijalankan, tetapi kodenya tidak bisa diubah. Skrip baru hanya datang dari Kantah lewat akun LandCat.">
+      Lama · bukan dari LandCat
     </Badge>
   )
 }

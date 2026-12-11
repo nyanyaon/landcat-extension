@@ -2,6 +2,8 @@
 // at build time from the environment / `.env` files. Values here are PUBLIC:
 // they end up in the shipped bundle, so never put secrets in them.
 
+import {parseSigningKeys, type SigningKey} from './landcat/signature'
+
 export type EntitlementMode = 'free' | 'dev-credits' | 'remote'
 
 export type BuildConfig = {
@@ -18,6 +20,13 @@ export type BuildConfig = {
    * `http://localhost:3000`.
    */
   landcatOrigins: string[]
+  /**
+   * Public keys the LandCat library must be signed with (ADR-0012, amended).
+   * From `EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS`, else `LANDCAT_SIGNING_KEYS`.
+   */
+  landcatSigningKeys: SigningKey[]
+  /** Refuse an unsigned library: production builds, or any build with a pinned key. */
+  requireLibrarySignature: boolean
 }
 
 /**
@@ -28,6 +37,15 @@ export type BuildConfig = {
  * checks that the two lists agree.
  */
 export const LANDCAT_PRODUCTION_ORIGINS = ['https://landcat.veeutech.app'] as const
+/**
+ * Public half of the production library signing key(s) (`LANDCAT_CATALOG_SIGNING_KEY_ID`
+ * / `LANDCAT_CATALOG_SIGNING_JWK` on the server; LandCat web → Scripts → Extension, *Pengiriman script*,
+ * shows the public JWK). PLACEHOLDER — empty until the production key is pinned.
+ * Production builds refuse an unsigned library, so a store build with no key here
+ * (and no `EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS`) cannot sync. Keep the old key
+ * listed next to the new one while rotating.
+ */
+export const LANDCAT_SIGNING_KEYS: readonly SigningKey[] = []
 /** Dev server of the LandCat web app (`vite dev`). Refused in production builds. */
 export const LANDCAT_DEV_ORIGIN = 'http://localhost:3000'
 
@@ -49,6 +67,7 @@ function env(): Record<string, string | undefined> {
   out.EXTENSION_MODE = read(() => import.meta.env.EXTENSION_MODE)
   out.EXTENSION_PUBLIC_BROWSER = read(() => import.meta.env.EXTENSION_PUBLIC_BROWSER)
   out.EXTENSION_PUBLIC_LANDCAT_ORIGINS = read(() => import.meta.env.EXTENSION_PUBLIC_LANDCAT_ORIGINS)
+  out.EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS = read(() => import.meta.env.EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS)
   return out
 }
 
@@ -60,13 +79,17 @@ export function readBuildConfig(source: Record<string, string | undefined> = env
   // The client-side HMAC credit scheme is forgeable by anyone who reads the
   // bundle. It is refused in production builds.
   else if (rawMode === 'dev-credits' && !isProduction) entitlementMode = 'dev-credits'
+  const listedKeys = parseSigningKeys(source.EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS)
+  const keys = listedKeys.length ? listedKeys : [...LANDCAT_SIGNING_KEYS]
   return {
     entitlementMode,
     devCreditSecret: source.EXTENSION_PUBLIC_DEV_CREDIT_SECRET || 'landcat-dev-only',
     entitlementUrl: (source.EXTENSION_PUBLIC_ENTITLEMENT_URL ?? '').trim(),
     isProduction,
     browser: source.EXTENSION_PUBLIC_BROWSER ?? 'chrome',
-    landcatOrigins: landcatOriginsFrom(source.EXTENSION_PUBLIC_LANDCAT_ORIGINS, isProduction)
+    landcatOrigins: landcatOriginsFrom(source.EXTENSION_PUBLIC_LANDCAT_ORIGINS, isProduction),
+    landcatSigningKeys: keys,
+    requireLibrarySignature: isProduction || keys.length > 0
   }
 }
 

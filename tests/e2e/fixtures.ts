@@ -95,8 +95,8 @@ export const test = base.extend<Fixtures>({
   panel: async ({context, extensionId}, use) => {
     const p = await context.newPage()
     await p.goto(`chrome-extension://${extensionId}/sidebar/index.html`)
-    // Let first-install seeding finish so tests that write storage don't race it.
-    await baseExpect.poll(() => p.evaluate(async () => (await chrome.storage.local.get('landcat_samples_seeded')).landcat_samples_seeded)).toBe(true)
+    // Let the first-install migration finish so tests that write storage don't race it.
+    await baseExpect.poll(() => p.evaluate(async () => (await chrome.storage.local.get('landcat_schema_version')).landcat_schema_version)).toBe(2)
     await use(p)
   }
 })
@@ -116,7 +116,10 @@ export async function tabIdFor(p: Page, urlPrefix: string): Promise<number> {
   }, urlPrefix)
 }
 
-/** Put a script straight into storage (bypassing UI) for focused tests. */
+/**
+ * Put a script straight into storage (bypassing UI) for focused tests. Defaults to a
+ * script installed from the paired LandCat library, the only source since 3.5.0.
+ */
 export async function seedScript(p: Page, script: Record<string, unknown>) {
   await p.evaluate(async (s) => {
     const r = await chrome.storage.local.get('landcat_scripts')
@@ -131,7 +134,7 @@ export async function seedScript(p: Page, script: Record<string, unknown>) {
       favorite: false,
       tags: [],
       timeoutMs: 0,
-      source: {kind: 'local'},
+      source: {kind: 'remote', url: 'http://localhost:3000/api/extension/v1/library', remoteId: String(s.id), version: '1', trust: 'paired'},
       installedAt: Date.now(),
       autoRun: {enabled: false, debounceMs: 60000, requireConfirm: true, dryRun: false},
       ...s

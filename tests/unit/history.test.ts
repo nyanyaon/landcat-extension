@@ -2,47 +2,10 @@ import {beforeEach, describe, expect, it} from 'vitest'
 import {installChromeMock} from './chrome-mock'
 
 const mock = installChromeMock()
-const {SAMPLES, SAMPLES_SEEDED_KEY, addSamples, seedSamples} = await import('../../src/lib/samples')
-const {validateDraft} = await import('../../src/lib/validation')
-const {scriptSafety} = await import('../../src/lib/safety')
 const history = await import('../../src/lib/history')
-const storage = await import('../../src/lib/storage')
 import type {RunRecord} from '../../src/lib/types'
 
 beforeEach(() => mock.reset())
-
-describe('sample scripts', () => {
-  it('are valid, one read-only and one that changes through LandCat.mutate', () => {
-    for (const s of SAMPLES) expect(validateDraft(s), s.name).toEqual({})
-    expect(SAMPLES.map((s) => scriptSafety(s))).toEqual(['read-only', 'changes'])
-    expect(SAMPLES[1].code).toContain('LandCat.mutate(')
-  })
-
-  it('seed an empty library once, even when called concurrently', async () => {
-    await Promise.all([seedSamples(), seedSamples()])
-    const list = await storage.getAllScripts()
-    expect(list.map((s) => s.name)).toEqual(SAMPLES.map((s) => s.name))
-    expect(list.every((s) => s.source.kind === 'sample')).toBe(true)
-
-    // Deleted samples stay deleted.
-    await storage.deleteScripts(list.map((s) => s.id))
-    await seedSamples()
-    expect(await storage.getAllScripts()).toHaveLength(0)
-  })
-
-  it('never touch an existing library', async () => {
-    await storage.saveScript({name: 'Mine', description: '', urlPattern: '', code: 'return 1'})
-    await seedSamples()
-    expect((await storage.getAllScripts()).map((s) => s.name)).toEqual(['Mine'])
-    expect((await chrome.storage.local.get(SAMPLES_SEEDED_KEY))[SAMPLES_SEEDED_KEY]).toBe(true)
-  })
-
-  it('can be added back on request without duplicates', async () => {
-    expect(await addSamples()).toBe(2)
-    expect(await addSamples()).toBe(0)
-    expect(await storage.getAllScripts()).toHaveLength(2)
-  })
-})
 
 function rec(id: string, over: Partial<RunRecord> = {}): RunRecord {
   return {

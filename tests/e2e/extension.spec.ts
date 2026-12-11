@@ -1,21 +1,16 @@
 import {expect, history, message, seedScript, tabIdFor, test} from './fixtures'
 
-test('fresh install: onboarding, two sample scripts, no page injection', async ({panel, context, server}) => {
+test('fresh install: onboarding points to pairing, empty library, no page injection', async ({panel, context, server}) => {
   await expect(panel.getByRole('heading', {name: 'Welcome to LandCat'})).toBeVisible()
+  await expect(panel.getByRole('button', {name: 'Hubungkan akun LandCat'})).toBeVisible()
+  // Nothing is seeded: scripts only come from the paired LandCat account.
   const scripts = await panel.evaluate(async () => (await chrome.storage.local.get('landcat_scripts')).landcat_scripts ?? [])
-  expect(scripts.map((s: {name: string; source: {kind: string}}) => [s.name, s.source.kind])).toEqual([
-    ['Page check (safe test)', 'sample'],
-    ['Outline tables (change demo)', 'sample']
-  ])
-  // The samples sit on the Scripts page with their safety tags; there is no Templates tab.
+  expect(scripts).toEqual([])
   await panel.getByRole('button', {name: 'Go to my scripts'}).click()
-  await expect(panel.getByRole('button', {name: 'Run Page check (safe test)'})).toBeVisible()
-  await expect(panel.getByRole('button', {name: 'Run Outline tables (change demo)'})).toBeVisible()
-  await expect(panel.getByRole('tab', {name: 'Templates'})).toHaveCount(0)
-  // No account is needed for the core utility: the header offers sign-in, nothing forces it.
-  await expect(panel.getByRole('button', {name: 'Sign in', exact: true})).toBeVisible()
+  await expect(panel.getByText('No scripts yet')).toBeVisible()
+  await expect(panel.getByRole('button', {name: 'Hubungkan akun LandCat'})).toBeVisible()
 
-  // ATR/BPN page with no site-specific scripts (samples have no pattern): nothing is injected.
+  // ATR/BPN page with no scripts: nothing is injected.
   const bpn = await context.newPage()
   await bpn.goto(server.atr('/DokumenPengukuran/SuratUkur'))
   await bpn.waitForTimeout(800)
@@ -54,25 +49,21 @@ test('run:start targets the requested tab and refuses after navigation', async (
   const tabId = await tabIdFor(panel, server.atr('/x'))
   await panel.bringToFront() // the "active" tab is now the panel, not the target
 
-  const ok = await message<any>(panel, {
-    type: 'run:start',
-    request: {runId: 'r-ok', trigger: 'sidebar', tabId, expectedUrl: server.atr('/x'), draft: {name: 't', code: 'return document.title', urlPattern: ''}}
-  })
+  await seedScript(panel, {id: 'title', name: 't', urlPattern: '', code: 'return document.title'})
+  const ok = await message<any>(panel, {type: 'run:start', request: {runId: 'r-ok', trigger: 'sidebar', tabId, expectedUrl: server.atr('/x'), scriptId: 'title'}})
   expect(ok).toMatchObject({status: 'success', result: 'Page /x', tabId})
 
   await target.goto(server.atr('/elsewhere'))
-  const moved = await message<any>(panel, {
-    type: 'run:start',
-    request: {runId: 'r-moved', trigger: 'sidebar', tabId, expectedUrl: server.atr('/x'), draft: {name: 't', code: 'return 1', urlPattern: ''}}
-  })
+  const moved = await message<any>(panel, {type: 'run:start', request: {runId: 'r-moved', trigger: 'sidebar', tabId, expectedUrl: server.atr('/x'), scriptId: 'title'}})
   expect(moved).toMatchObject({status: 'blocked', errorCode: 'TAB_CHANGED', charged: false})
 })
 
 test('restricted pages are blocked; missing host access is reported, not run', async ({panel, context, server}) => {
+  await seedScript(panel, {id: 'one', name: 't', urlPattern: '', code: 'return 1'})
   const restricted = await context.newPage()
   await restricted.goto('chrome://version')
   const rTab = await tabIdFor(panel, 'chrome://version')
-  const r = await message<any>(panel, {type: 'run:start', request: {runId: 'r1', trigger: 'sidebar', tabId: rTab, expectedUrl: 'chrome://version/', draft: {name: 't', code: 'return 1', urlPattern: ''}}})
+  const r = await message<any>(panel, {type: 'run:start', request: {runId: 'r1', trigger: 'sidebar', tabId: rTab, expectedUrl: 'chrome://version/', scriptId: 'one'}})
   expect(r).toMatchObject({status: 'blocked', errorCode: 'RESTRICTED_PAGE'})
 
   const plain = await context.newPage()
@@ -80,7 +71,7 @@ test('restricted pages are blocked; missing host access is reported, not run', a
   const pTab = await tabIdFor(panel, server.local('/no-access'))
   const p = await message<any>(panel, {
     type: 'run:start',
-    request: {runId: 'r2', trigger: 'sidebar', tabId: pTab, expectedUrl: server.local('/no-access'), draft: {name: 't', code: 'return 1', urlPattern: ''}}
+    request: {runId: 'r2', trigger: 'sidebar', tabId: pTab, expectedUrl: server.local('/no-access'), scriptId: 'one'}
   })
   expect(p, JSON.stringify(p)).toMatchObject({status: 'blocked'})
   expect(p.errorCode).toBe('PERMISSION_DENIED')
@@ -91,17 +82,17 @@ test('concurrent runs keep separate logs; timeouts are reported', async ({panel,
   await target.goto(server.atr('/c'))
   const tabId = await tabIdFor(panel, server.atr('/c'))
   const code = (tag: string, ms: number) => `for (let i = 0; i < 3; i++) { LandCat.log('${tag}' + i); await LandCat.wait(${ms}) } return '${tag}'`
+  await seedScript(panel, {id: 'a', name: 'a', urlPattern: '', code: code('a', 60)})
+  await seedScript(panel, {id: 'b', name: 'b', urlPattern: '', code: code('b', 20)})
+  await seedScript(panel, {id: 'slow', name: 'slow', urlPattern: '', code: 'while (true) await LandCat.wait(50)', timeoutMs: 1000})
   const [a, b] = await Promise.all([
-    message<any>(panel, {type: 'run:start', request: {runId: 'ra', trigger: 'sidebar', tabId, expectedUrl: server.atr('/c'), draft: {name: 'a', code: code('a', 60), urlPattern: ''}}}),
-    message<any>(panel, {type: 'run:start', request: {runId: 'rb', trigger: 'sidebar', tabId, expectedUrl: server.atr('/c'), draft: {name: 'b', code: code('b', 20), urlPattern: ''}}})
+    message<any>(panel, {type: 'run:start', request: {runId: 'ra', trigger: 'sidebar', tabId, expectedUrl: server.atr('/c'), scriptId: 'a'}}),
+    message<any>(panel, {type: 'run:start', request: {runId: 'rb', trigger: 'sidebar', tabId, expectedUrl: server.atr('/c'), scriptId: 'b'}})
   ])
   expect(a.logs.map((l: any) => l.message)).toEqual(['a0', 'a1', 'a2'])
   expect(b.logs.map((l: any) => l.message)).toEqual(['b0', 'b1', 'b2'])
 
-  const t = await message<any>(panel, {
-    type: 'run:start',
-    request: {runId: 'rt', trigger: 'sidebar', tabId, expectedUrl: server.atr('/c'), draft: {name: 'slow', code: 'while (true) await LandCat.wait(50)', urlPattern: '', timeoutMs: 1000}}
-  })
+  const t = await message<any>(panel, {type: 'run:start', request: {runId: 'rt', trigger: 'sidebar', tabId, expectedUrl: server.atr('/c'), scriptId: 'slow'}})
   expect(t).toMatchObject({status: 'timeout', errorCode: 'TIMEOUT', charged: false})
 })
 
@@ -138,41 +129,33 @@ test('auto-run: off by default, runs when opted in, asks in the page when confir
   await expect.poll(async () => (await history(panel)).find((r) => r.scriptId === 'auto-ask')?.status, {timeout: 15_000}).toBe('success')
 })
 
-test('remote import requires review and labels the source', async ({panel, server}) => {
+test('no local install path: no create, import or samples, and code sent with a run is ignored', async ({panel, context, server}) => {
+  await seedScript(panel, {id: 'legacy', name: 'Old local script', urlPattern: '', code: 'return 1', source: {kind: 'local'}})
   await panel.getByRole('button', {name: 'Go to my scripts'}).click()
+  await expect(panel.getByRole('button', {name: 'Create script'})).toHaveCount(0)
   await panel.getByRole('button', {name: 'More library actions'}).click()
-  await panel.getByRole('menuitem', {name: 'Import from a link'}).click()
-  // A source without CORS: the user is offered an explicit access grant, nothing is fetched or saved.
-  await panel.getByLabel('Script or list URL').fill(server.local('/nocors.json'))
-  await panel.getByRole('button', {name: 'Fetch and review'}).click()
-  await expect(panel.getByRole('button', {name: 'Allow and retry'})).toBeVisible()
+  await expect(panel.getByRole('menuitem', {name: /Import/})).toHaveCount(0)
+  await expect(panel.getByRole('menuitem', {name: 'Export all scripts'})).toBeVisible()
+  await panel.keyboard.press('Escape')
 
-  await panel.getByLabel('Script or list URL').fill(server.local('/scripts.json'))
-  await panel.getByRole('button', {name: 'Fetch and review'}).click()
-  await expect(panel.getByRole('heading', {name: 'Review 1 script'})).toBeVisible()
-  await expect(panel.getByText('Local dev')).toBeVisible()
-  await expect(panel.getByText('E2E Publisher')).toBeVisible()
-  await expect(panel.locator('pre', {hasText: 'return document.title'})).toBeVisible()
-  const mine = () => panel.evaluate(async () => ((await chrome.storage.local.get('landcat_scripts')).landcat_scripts ?? []).filter((s: {source: {kind: string}}) => s.source.kind !== 'sample'))
-  expect(await mine()).toHaveLength(0)
-  await panel.getByRole('button', {name: 'Install', exact: true}).click()
-  await expect(panel.getByText(/Installed as “Remote reader”/)).toBeVisible()
-  const [s] = await mine()
-  expect(s.source).toMatchObject({kind: 'remote', trust: 'local-dev', publisher: 'E2E Publisher', version: '1.0.0'})
-  expect(s.contentHash).toMatch(/^[0-9a-f]{64}$/)
-})
+  // A script from before 3.5.0 keeps running, labelled as not from LandCat, with no way to edit its code.
+  await expect(panel.getByText('Lama · bukan dari LandCat')).toBeVisible()
+  await panel.getByRole('button', {name: 'Open Old local script'}).click()
+  await panel.getByRole('button', {name: 'More script actions'}).click()
+  await expect(panel.getByRole('menuitem', {name: /Edit|Duplicate/})).toHaveCount(0)
+  await expect(panel.getByRole('menuitem', {name: 'Run options'})).toBeVisible()
+  await panel.keyboard.press('Escape')
 
-test('creating a script needs an account; running does not', async ({panel}) => {
-  await panel.getByRole('button', {name: 'Go to my scripts'}).click()
-  await panel.getByRole('button', {name: 'Create script'}).first().click()
-  await expect(panel.getByRole('heading', {name: 'Create your own automation'})).toBeVisible()
-  await expect(panel.getByText('Running, importing and the sample scripts work without an account.')).toBeVisible()
-  await panel.getByRole('button', {name: 'Sign in to create'}).click()
-  await panel.getByLabel('Email').fill('clerk@example.org')
-  await panel.getByRole('button', {name: 'Continue with email'}).click()
-  await expect(panel.getByRole('heading', {name: 'Name your script'})).toBeVisible()
-  const account = await panel.evaluate(async () => (await chrome.storage.local.get('landcat_account')).landcat_account)
-  expect(account).toMatchObject({email: 'clerk@example.org', method: 'email'})
+  await panel.getByRole('tab', {name: 'Settings'}).click()
+  await expect(panel.getByRole('button', {name: /Import from/})).toHaveCount(0)
+  await expect(panel.getByText('Trusted origins')).toHaveCount(0)
+
+  // The background runs only installed scripts.
+  const target = await context.newPage()
+  await target.goto(server.atr('/x'))
+  const tabId = await tabIdFor(panel, server.atr('/x'))
+  const r = await message<any>(panel, {type: 'run:start', request: {runId: 'r-draft', trigger: 'sidebar', tabId, expectedUrl: server.atr('/x'), draft: {name: 'x', code: 'return 1', urlPattern: ''}}})
+  expect(r).toMatchObject({errorCode: 'INVALID_INPUT'})
 })
 
 test('a script that changes data needs an explicit acknowledgement before it runs', async ({panel, context, server}) => {

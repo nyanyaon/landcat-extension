@@ -60,6 +60,8 @@ export type LibrarySnapshot = {
   /** The server's revision key (what the account should hold). */
   revision: string
   minVersion: string | null
+  /** The library's signature verified against a key pinned in this build. */
+  signed: boolean
   scripts: LibraryScript[]
   /** Scripts refused because their code did not match the stated SHA-256. */
   rejected: Array<{id: string; name: string; code: string}>

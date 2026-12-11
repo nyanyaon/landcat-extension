@@ -17,11 +17,10 @@ const STATUS_LABEL: Record<ImportCandidate['status'], string> = {
   conflict: 'Same name as a local script'
 }
 
-/** Review every candidate before anything is written. */
+/** Review every offer from the paired LandCat library before anything is written. */
 export default function ImportReview({candidates, origin}: {candidates: ImportCandidate[]; origin: string}) {
   const nav = useNav()
   const [done, setDone] = useState<Record<number, string>>({})
-  const anyUnsigned = candidates.some((c) => c.trust === 'unsigned')
 
   return (
     <section aria-labelledby="rev-title" className="flex flex-col gap-4">
@@ -38,9 +37,8 @@ export default function ImportReview({candidates, origin}: {candidates: ImportCa
       <div role="note" className="flex items-start gap-2 rounded-md border border-warn-border bg-surface px-2.5 py-2 text-[12px] leading-relaxed">
         <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />
         <p className="m-0">
-          Only install code you understand or that comes from someone you trust. A script can read anything on the pages it runs on and act with your login —
-          including validating or changing land records.
-          {anyUnsigned && ' Unsigned sources are not verified: anyone who controls that server could change the code.'}
+          These scripts were released to your LandCat account by your Kantah, signed, and checked against their SHA-256. A script can still read anything on the
+          pages it runs on and act with your login, including validating or changing land records, so read what it does before you install it.
         </p>
       </div>
 
@@ -84,7 +82,7 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
         <span className="min-w-0 flex-1 text-[13px] font-semibold">{e.name}</span>
         <TrustBadge trust={c.trust} />
         <Badge tone={c.status === 'new' ? 'accent' : c.status === 'identical' ? 'neutral' : 'warn'}>
-          {c.trust === 'paired' && c.status === 'update' ? 'Pembaruan tersedia' : STATUS_LABEL[c.status]}
+          {c.status === 'update' ? 'Pembaruan tersedia' : STATUS_LABEL[c.status]}
         </Badge>
       </div>
       {e.description && <p className="m-0 text-[12px] text-muted">{e.description}</p>}
@@ -147,17 +145,12 @@ function CandidateCard({c, result, onDone}: {c: ImportCandidate; result?: string
           )}
           {c.status === 'update' && (
             <Button variant="primary" disabled={busy || c.problems.length > 0} onClick={() => act('update')}>
-              {c.trust === 'paired' ? 'Setujui pembaruan' : 'Update installed script'}
+              Setujui pembaruan
             </Button>
           )}
           {c.status === 'identical' && c.existing && (
-            <Button disabled={busy} onClick={() => act('reinstall')} title="Overwrite local edits with this version">
+            <Button disabled={busy} onClick={() => act('reinstall')} title="Install this released version again">
               Reinstall
-            </Button>
-          )}
-          {(c.status === 'conflict' || c.status === 'update') && c.trust !== 'paired' && (
-            <Button disabled={busy || c.problems.length > 0} onClick={() => act('install-copy')}>
-              Install as copy
             </Button>
           )}
         </div>

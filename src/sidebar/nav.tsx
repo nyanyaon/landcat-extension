@@ -1,10 +1,8 @@
 import {createContext, useCallback, useContext, useMemo} from 'react'
 import type {ImportCandidate} from '../lib/import-scripts'
-import type {BundlePreview} from '../lib/bundle'
 import {LandCatError} from '../lib/errors'
-import type {DraftCode} from '../lib/messages'
 import {codeSafety} from '../lib/safety'
-import type {Script, ScriptDraft, ScriptSource} from '../lib/types'
+import type {ScriptSource} from '../lib/types'
 import {useHistory} from '../ui/hooks'
 import type {TargetTab} from '../ui/hooks'
 import {preflight, requestHostAccess, startRun} from '../ui/run-client'
@@ -16,15 +14,10 @@ export type Tab = 'library' | 'history' | 'settings'
 export type Route =
   | {kind: 'tab'; tab: Tab}
   | {kind: 'script'; id: string}
-  | {kind: 'edit'; draft: ScriptDraft}
-  | {kind: 'create'}
-  | {kind: 'signin'; next?: 'create'}
+  | {kind: 'options'; id: string}
   | {kind: 'run'; runId: string; title: string}
   | {kind: 'record'; id: string}
-  | {kind: 'import'}
   | {kind: 'review'; candidates: ImportCandidate[]; origin: string}
-  | {kind: 'bundle'; preview: BundlePreview; fileName: string}
-  | {kind: 'restore'; script: Script}
   | {kind: 'landcat'}
 
 export type Nav = {
@@ -41,7 +34,7 @@ export const useNav = () => useContext(NavContext)
 export const TargetContext = createContext<TargetTab | null>(null)
 export const useTarget = () => useContext(TargetContext)
 
-export type RunnableScript = {id?: string; name: string; urlPattern: string; code: string; timeoutMs?: number; source?: ScriptSource}
+export type RunnableScript = {id: string; name: string; urlPattern: string; code: string; timeoutMs?: number; source?: ScriptSource}
 
 /**
  * Shared "Run" action for the side panel:
@@ -65,7 +58,7 @@ export function useRunAction() {
   }, [history])
 
   return useCallback(
-    async (script: RunnableScript, opts: {dryRun?: boolean; trigger?: 'sidebar' | 'editor-test'; saved?: boolean; openRun?: boolean} = {}) => {
+    async (script: RunnableScript, opts: {dryRun?: boolean; openRun?: boolean} = {}) => {
       const t = target
       const check = preflight(script.urlPattern, t)
       if (check.blocked || !t) {
@@ -91,15 +84,7 @@ export function useRunAction() {
         toast('err', `LandCat needs access to ${t.host} to run scripts there. Nothing was run.`)
         return null
       }
-      const draft: DraftCode | undefined =
-        opts.saved === false || !script.id ? {name: script.name, code: script.code, urlPattern: script.urlPattern, timeoutMs: script.timeoutMs} : undefined
-      const {runId, done} = startRun({
-        trigger: opts.trigger ?? 'sidebar',
-        target: t,
-        scriptId: draft ? undefined : script.id,
-        draft,
-        dryRun
-      })
+      const {runId, done} = startRun({trigger: 'sidebar', target: t, scriptId: script.id, dryRun})
       if (opts.openRun !== false) nav.go({kind: 'run', runId, title: script.name})
       done.catch((err) => toast('err', err instanceof LandCatError || err instanceof Error ? err.message : String(err)))
       return {runId, done}

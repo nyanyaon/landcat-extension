@@ -9,7 +9,8 @@ const {revisionKey, heldRevision, verifyLibrary, diffLibrary, offerToCandidate, 
 const {summarizeRun, sanitizeQueued, runBatches, hostnameOnly, shouldShareRuns, RUN_BATCH_MAX} = await import('../../src/lib/landcat/runs')
 const {createTokenManager, DeviceRevokedError} = await import('../../src/lib/landcat/tokens')
 const {parseBridgeRequest, isAllowedBridgeOrigin, originOf, bridgeReply} = await import('../../src/lib/landcat/bridge')
-const {landcatOriginsFrom, LANDCAT_PRODUCTION_ORIGINS, LANDCAT_DEV_ORIGIN} = await import('../../src/lib/config')
+const {landcatOriginsFrom, readBuildConfig, LANDCAT_PRODUCTION_ORIGINS, LANDCAT_DEV_ORIGIN} = await import('../../src/lib/config')
+const {canonicalJson, checkLibrarySignature, parseSigningKeys, LibrarySignatureError} = await import('../../src/lib/landcat/signature')
 const {requestLandcatConsent, hasLandcatConsent, LANDCAT_DATA_COLLECTION} = await import('../../src/lib/landcat/consent')
 type Script = import('../../src/lib/types').Script
 type RunRecord = import('../../src/lib/types').RunRecord
@@ -38,6 +39,19 @@ function managed(over: {id?: string; remoteId: string; version: string; code?: s
     source: {kind: 'remote', url: libraryUrl(over.origin ?? ORIGIN), remoteId: over.remoteId, version: over.version, trust: 'paired'},
     installedAt: 1
   }
+}
+
+/** A development build with no pinned key: unsigned libraries are accepted. */
+const DEV = {keys: [], required: false}
+
+async function signingKey(keyId = 'lc-2026') {
+  const kp = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify'])
+  const pub = await crypto.subtle.exportKey('jwk', kp.publicKey)
+  const sign = async (scripts: unknown) => {
+    const sig = new Uint8Array(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, kp.privateKey, new TextEncoder().encode(canonicalJson(scripts))))
+    return {keyId, alg: 'ES256', value: btoa(String.fromCharCode(...sig))}
+  }
+  return {key: {keyId, jwk: {kty: 'EC', crv: 'P-256', x: pub.x!, y: pub.y!}}, sign}
 }
 
 function lib(scripts: Array<{id: number; version: number; code: string; sha256?: string}>) {
@@ -121,6 +135,70 @@ describe('library revision key', () => {
   })
 })
 
+describe('library signature', () => {
+  it('canonical JSON matches the server byte for byte', () => {
+    // Same fixture as `src/lib/catalog-signing.test.ts` in the LandCat web repo.
+    expect(canonicalJson([{b: 1, a: {d: undefined, c: 'x'}}])).toBe('[{"a":{"c":"x"},"b":1}]')
+  })
+
+  it('accepts a library signed with a pinned key and marks it signed', async () => {
+    const {key, sign} = await signingKey()
+    const body = lib([{id: 1, version: 1, code: 'one'}])
+    const snapshot = await verifyLibrary({...body, signature: await sign(body.scripts)}, ORIGIN, {keys: [key], required: true})
+    expect(snapshot.signed).toBe(true)
+    expect(snapshot.scripts.map((s) => s.id)).toEqual(['1'])
+  })
+
+  it('refuses the whole library when the code was changed after signing', async () => {
+    const {key, sign} = await signingKey()
+    const body = lib([{id: 1, version: 1, code: 'one'}])
+    const signature = await sign(body.scripts)
+    // Code and hash both swapped, so only the signature can catch it.
+    const tampered = lib([{id: 1, version: 1, code: 'steal()'}])
+    await expect(verifyLibrary({...tampered, signature}, ORIGIN, {keys: [key], required: true})).rejects.toMatchObject({code: 'SIGNATURE_INVALID'})
+  })
+
+  it('refuses a signature from a key this build does not pin', async () => {
+    const pinned = await signingKey('lc-2026')
+    const other = await signingKey('lc-2026')
+    const body = lib([{id: 1, version: 1, code: 'one'}])
+    await expect(verifyLibrary({...body, signature: await other.sign(body.scripts)}, ORIGIN, {keys: [pinned.key], required: true})).rejects.toMatchObject({
+      code: 'SIGNATURE_INVALID'
+    })
+    await expect(verifyLibrary({...body, signature: {...(await other.sign(body.scripts)), keyId: 'nope'}}, ORIGIN, {keys: [pinned.key], required: true})).rejects.toMatchObject({
+      code: 'SIGNATURE_UNKNOWN_KEY'
+    })
+  })
+
+  it('refuses an unsigned library when a signature is required', async () => {
+    await expect(verifyLibrary(lib([{id: 1, version: 1, code: 'one'}]), ORIGIN, {keys: [], required: true})).rejects.toBeInstanceOf(LibrarySignatureError)
+    await expect(checkLibrarySignature({scripts: []}, {keys: [], required: true})).rejects.toMatchObject({code: 'SIGNATURE_MISSING'})
+  })
+
+  it('accepts an unsigned library only in a development build with no pinned key', async () => {
+    const snapshot = await verifyLibrary(lib([{id: 1, version: 1, code: 'one'}]), ORIGIN, DEV)
+    expect(snapshot.signed).toBe(false)
+    // A present signature is still checked, even when none is required.
+    await expect(verifyLibrary({...lib([]), signature: {keyId: 'x', value: 'AA=='}}, ORIGIN, DEV)).rejects.toMatchObject({code: 'SIGNATURE_UNKNOWN_KEY'})
+  })
+
+  it('production builds, and any build with a pinned key, require a signature', async () => {
+    const {key} = await signingKey()
+    const keys = JSON.stringify([{keyId: key.keyId, jwk: {...key.jwk, d: 'private-must-be-dropped'}}])
+    expect(readBuildConfig({EXTENSION_PUBLIC_MODE: 'production'}).requireLibrarySignature).toBe(true)
+    expect(readBuildConfig({EXTENSION_PUBLIC_MODE: 'development'}).requireLibrarySignature).toBe(false)
+    const dev = readBuildConfig({EXTENSION_PUBLIC_MODE: 'development', EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS: keys})
+    expect(dev.requireLibrarySignature).toBe(true)
+    expect(dev.landcatSigningKeys[0].jwk).not.toHaveProperty('d')
+  })
+
+  it('parses only well-formed public P-256 keys', () => {
+    expect(parseSigningKeys('not json')).toEqual([])
+    expect(parseSigningKeys('[{"keyId":"a","jwk":{"kty":"RSA"}}]')).toEqual([])
+    expect(parseSigningKeys('[{"keyId":"a","jwk":{"kty":"EC","crv":"P-256","x":"X","y":"Y"}}]')).toEqual([{keyId: 'a', jwk: {kty: 'EC', crv: 'P-256', x: 'X', y: 'Y'}}])
+  })
+})
+
 describe('sync diffing', () => {
   it('classifies new, update, current and withdrawn scripts', async () => {
     const snapshot = await verifyLibrary(
@@ -129,7 +207,8 @@ describe('sync diffing', () => {
         {id: 2, version: 3, code: 'two v3'},
         {id: 3, version: 1, code: 'three'}
       ]),
-      ORIGIN
+      ORIGIN,
+      DEV
     )
     const installed = [
       managed({remoteId: '2', version: '2', code: 'two v2'}),
@@ -150,7 +229,7 @@ describe('sync diffing', () => {
   })
 
   it('offers a version bump even when the code is identical', async () => {
-    const snapshot = await verifyLibrary(lib([{id: 5, version: 2, code: 'same'}]), ORIGIN)
+    const snapshot = await verifyLibrary(lib([{id: 5, version: 2, code: 'same'}]), ORIGIN, DEV)
     const diff = diffLibrary(snapshot, [managed({remoteId: '5', version: '1', code: 'same'})])
     expect(diff.offers[0].status).toBe('update')
   })
@@ -161,7 +240,8 @@ describe('sync diffing', () => {
         {id: 1, version: 1, code: 'good'},
         {id: 2, version: 2, code: 'tampered', sha256: sha('original')}
       ]),
-      ORIGIN
+      ORIGIN,
+      DEV
     )
     expect(snapshot.scripts.map((s) => s.id)).toEqual(['1'])
     expect(snapshot.rejected).toEqual([{id: '2', name: 'Script 2', code: 'HASH_MISMATCH'}])
@@ -171,11 +251,11 @@ describe('sync diffing', () => {
   })
 
   it('rejects a body without a scripts list', async () => {
-    await expect(verifyLibrary({nope: true}, ORIGIN)).rejects.toThrow('INVALID_RESPONSE')
+    await expect(verifyLibrary({nope: true}, ORIGIN, DEV)).rejects.toThrow('INVALID_RESPONSE')
   })
 
   it('turns offers into review candidates that keep the server id and version', async () => {
-    const snapshot = await verifyLibrary(lib([{id: 2, version: 3, code: 'two v3'}]), ORIGIN)
+    const snapshot = await verifyLibrary(lib([{id: 2, version: 3, code: 'two v3'}]), ORIGIN, DEV)
     const existing = managed({remoteId: '2', version: '2', code: 'two v2'})
     const [offer] = diffLibrary(snapshot, [existing]).offers
     const c = offerToCandidate(offer, ORIGIN)
