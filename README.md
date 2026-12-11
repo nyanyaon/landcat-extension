@@ -142,7 +142,7 @@ CI (`.github/workflows/ci.yml`): install, `pnpm audit` (high+), lint, typecheck,
 
 ## Storage keys and migrations
 
-`landcat_scripts` (schema 2), `landcat_schema_version`, `landcat_settings`, `landcat_run_history`, `landcat_migration_notices`, `landcat_diagnostics`, `landcat_link`, `landcat_link_library`, `landcat_link_run_queue` (and `landcat_link_pairing` in session storage while pairing); dev mode only: `landcat_dev_credits`, `landcat_dev_used_codes`. Keys left by earlier versions (`landcat_restore_points`, `landcat_backup_before_import`, `landcat_samples_seeded`, `landcat_account`) are no longer read. Migration v1 → v2 runs automatically from the background on install/startup and from every UI entry point; it is idempotent and covered by unit tests. See `CHANGELOG.md`.
+`landcat_scripts` (schema 2), `landcat_schema_version`, `landcat_settings`, `landcat_run_history`, `landcat_migration_notices`, `landcat_diagnostics`, `landcat_link`, `landcat_link_library`, `landcat_link_run_queue` (and `landcat_link_pairing` in session storage while pairing); dev mode only: `landcat_dev_credits`, `landcat_dev_used_codes`. Keys left by earlier versions (`landcat_restore_points`, `landcat_backup_before_import`, `landcat_samples_seeded`, `landcat_account`) and the `catalogUrl` / `catalogKeys` / `trustedOrigins` settings fields are deleted by `ensureMigrated` on upgrade, regardless of schema version; scripts and history are never touched. Migration v1 → v2 runs automatically from the background on install/startup and from every UI entry point; it is idempotent and covered by unit tests. See `CHANGELOG.md`.
 
 ## Project layout
 

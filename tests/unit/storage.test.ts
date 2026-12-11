@@ -71,6 +71,36 @@ describe('migration v1 → v2', () => {
   })
 })
 
+describe('retired data', () => {
+  it('is deleted on upgrade, even when the library is already at schema 2', async () => {
+    await chrome.storage.local.set({
+      landcat_schema_version: 2,
+      landcat_scripts: [{id: 'keep', name: 'Mine', description: '', urlPattern: '', code: 'return 1', source: {kind: 'local'}}],
+      landcat_run_history: [{id: 'r1'}],
+      landcat_restore_points: {keep: [{savedAt: 1, reason: 'x', script: {}}]},
+      landcat_backup_before_import: {savedAt: 1, scripts: []},
+      landcat_samples_seeded: true,
+      landcat_account: {email: 'clerk@example.org'},
+      landcat_settings: {theme: 'dark', catalogUrl: 'https://cat.example', catalogKeys: [], trustedOrigins: ['https://x.example']}
+    })
+    await storage.ensureMigrated()
+    const raw = mock.raw()
+    for (const k of storage.RETIRED_KEYS) expect(raw).not.toHaveProperty(k)
+    expect(raw.landcat_settings).toEqual({theme: 'dark'})
+    // Scripts, including legacy ones, and history stay.
+    expect((await storage.getAllScripts()).map((s) => s.id)).toEqual(['keep'])
+    expect(raw.landcat_run_history).toEqual([{id: 'r1'}])
+  })
+
+  it('writes nothing when there is nothing to drop', async () => {
+    await chrome.storage.local.set({landcat_schema_version: 2, landcat_settings: {theme: 'light'}})
+    const before = JSON.stringify(mock.raw())
+    await storage.ensureMigrated()
+    await storage.ensureMigrated()
+    expect(JSON.stringify(mock.raw())).toBe(before)
+  })
+})
+
 describe('saveScript', () => {
   it('creates with defaults and rejects invalid drafts', async () => {
     const s = await storage.saveScript(released)

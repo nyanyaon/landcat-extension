@@ -26,6 +26,8 @@ import type {Script, ScriptDraft} from './types'
 export const SCRIPTS_KEY = 'landcat_scripts'
 export const SCHEMA_KEY = 'landcat_schema_version'
 export const NOTICES_KEY = 'landcat_migration_notices'
+/** Same as `settings.ts`; not imported, to keep this module free of the settings layer. */
+const SETTINGS_KEY = 'landcat_settings'
 export const CURRENT_SCHEMA = 2
 
 const lock = new Mutex()
@@ -67,9 +69,37 @@ const NEW_SCROLL_BLOCK = `async function scrollUntilEnd() {
   }
 }`
 
-/** Bring storage to CURRENT_SCHEMA. Safe to call from every entry point. */
+/**
+ * Data written by features removed in 3.5.0 (local install paths, catalogs, the local
+ * sign-in stub). Nothing reads it any more; it is deleted on upgrade so it doesn't sit
+ * in the profile. `landcat_account` held the stub's fake sign-in.
+ */
+export const RETIRED_KEYS = ['landcat_restore_points', 'landcat_backup_before_import', 'landcat_samples_seeded', 'landcat_account'] as const
+/** Settings fields of the removed catalog and import features. */
+export const RETIRED_SETTINGS = ['catalogUrl', 'catalogKeys', 'trustedOrigins'] as const
+
+/**
+ * Delete retired keys and settings fields. Independent of the schema version, since
+ * libraries already at schema 2 carry them too; reads first and writes only when
+ * something is left, so calling it from every entry point stays cheap. Scripts and
+ * their history are never touched.
+ */
+async function dropRetiredData(): Promise<void> {
+  const r = await chrome.storage.local.get([...RETIRED_KEYS, SETTINGS_KEY])
+  const present = RETIRED_KEYS.filter((k) => r[k] !== undefined)
+  if (present.length > 0) await chrome.storage.local.remove([...present])
+  const settings = r[SETTINGS_KEY]
+  if (settings && typeof settings === 'object' && RETIRED_SETTINGS.some((k) => k in settings)) {
+    const next = {...(settings as Record<string, unknown>)}
+    for (const k of RETIRED_SETTINGS) delete next[k]
+    await chrome.storage.local.set({[SETTINGS_KEY]: next})
+  }
+}
+
+/** Bring storage to CURRENT_SCHEMA and drop retired data. Safe to call from every entry point. */
 export function ensureMigrated(): Promise<void> {
   return lock.run(async () => {
+    await dropRetiredData()
     const r = await chrome.storage.local.get([SCHEMA_KEY, NOTICES_KEY])
     const version = typeof r[SCHEMA_KEY] === 'number' ? (r[SCHEMA_KEY] as number) : 1
     if (version >= CURRENT_SCHEMA) return
