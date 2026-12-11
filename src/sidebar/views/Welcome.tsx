@@ -19,13 +19,13 @@ export default function Welcome() {
           Welcome to LandCat
         </h2>
         <p className="m-0 max-w-[42ch] text-[14px] leading-relaxed text-muted">
-          Run the automations your Kantah assigned to you on the ATR/BPN page you have open. For example, collect every row of the Surat Ukur list into a file.
+          Run the automations your admin assigned to you on the ATR/BPN page you have open. For example, collect every row of the Surat Ukur list into a file.
         </p>
       </div>
 
       <ul className="m-0 flex list-none flex-col gap-5 p-0">
-        <Point icon={<Building2 />} title="Scripts come from your Kantah">
-          Your Kantah admin publishes and assigns scripts on LandCat web. Connect this browser to your LandCat account to receive them. You review each one before it is installed.
+        <Point icon={<Building2 />} title="Scripts come from your admin">
+          Your admin publishes and assigns scripts on LandCat web. Connect this browser to your LandCat account to receive them. You review each one before it is installed.
         </Point>
         <Point icon={<Crosshair />} title="It always shows where it acts">
           The page above, <strong className="font-semibold text-fg">{target?.host || 'your current tab'}</strong>, is where a script runs. Switch tabs and it follows.

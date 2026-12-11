@@ -12,7 +12,7 @@ Built with Extension.js, React 18, TypeScript, Tailwind CSS v4 and lucide-react.
 
 ## Where scripts come from
 
-Only from **LandCat web**. A Kantah admin publishes a script and assigns it to accounts there; this extension, once paired with a verified account, receives the signed library, and the user reviews each script before it is installed (see *LandCat account* below). There is no other way in: no samples, no editor or wizard, no import from a link, file or catalog, no duplicate, no restore of an earlier version, and the background runs only installed scripts (a `run:start` carrying code is refused). `saveScript` itself refuses any source but the paired account (`NOT_FROM_LANDCAT`).
+Only from **LandCat web**. An admin publishes a script and assigns it to accounts there; this extension, once paired with a verified account, receives the signed library, and the user reviews each script before it is installed (see *LandCat account* below). There is no other way in: no samples, no editor or wizard, no import from a link, file or catalog, no duplicate, no restore of an earlier version, and the background runs only installed scripts (a `run:start` carrying code is refused). `saveScript` itself refuses any source but the paired account (`NOT_FROM_LANDCAT`).
 
 Locally a user can still turn a script on or off, favourite it, tag it, set its time limit and auto-run (**Run options**), export the library, and delete scripts.
 
@@ -20,7 +20,7 @@ Scripts installed before 3.5.0 from elsewhere (samples, written here, imported, 
 
 ## First run
 
-The side panel opens on a welcome screen that explains scripts come from the Kantah, shows which tab is the current target, and offers **Hubungkan akun LandCat** or the (empty) Scripts page.
+The side panel opens on a welcome screen that explains scripts come from the admin, shows which tab is the current target, and offers **Hubungkan akun LandCat** or the (empty) Scripts page.
 
 ## Running scripts
 

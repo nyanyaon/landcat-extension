@@ -56,7 +56,7 @@ async function signingKey(keyId = 'lc-2026') {
 
 function lib(scripts: Array<{id: number; version: number; code: string; sha256?: string}>) {
   return {
-    publisher: 'Kantah',
+    publisher: 'Admin LandCat',
     revision: scripts.map((s) => `${s.id}.${s.version}`).sort().join(','),
     minVersion: '3.3.0',
     scripts: scripts.map((s) => ({
@@ -67,7 +67,7 @@ function lib(scripts: Array<{id: number; version: number; code: string; sha256?:
       code: s.code,
       version: String(s.version),
       sha256: s.sha256 ?? sha(s.code),
-      publisher: 'Kantah',
+      publisher: 'Admin LandCat',
       updatedAt: '2026-12-01T00:00:00.000Z'
     }))
   }

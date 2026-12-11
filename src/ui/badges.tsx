@@ -111,7 +111,7 @@ export function TrustBadge({trust}: {trust: SourceTrust}) {
  */
 export function LegacyBadge() {
   return (
-    <Badge tone="neutral" icon={History} title="Dipasang sebelum LandCat 3.5.0 dari luar akun LandCat. Tetap bisa dijalankan, tetapi kodenya tidak bisa diubah. Skrip baru hanya datang dari Kantah lewat akun LandCat.">
+    <Badge tone="neutral" icon={History} title="Dipasang sebelum LandCat 3.5.0 dari luar akun LandCat. Tetap bisa dijalankan, tetapi kodenya tidak bisa diubah. Skrip baru hanya datang dari admin lewat akun LandCat.">
       Lama · bukan dari LandCat
     </Badge>
   )

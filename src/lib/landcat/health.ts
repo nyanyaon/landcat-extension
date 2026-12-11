@@ -65,7 +65,7 @@ export function linkHealth(link: LinkState | null, diff: LibraryDiff | null, pai
       label: 'Belum terhubung',
       tone: 'neutral',
       action: {label: 'Hubungkan', intent: 'open'},
-      detail: 'Skrip yang ditugaskan Kantah belum diterima di browser ini.'
+      detail: 'Skrip yang ditugaskan admin belum diterima di browser ini.'
     }
   if (link.status === 'revoked')
     return {

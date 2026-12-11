@@ -24,7 +24,7 @@ function link(sync: Record<string, unknown>, extra: Record<string, unknown> = {}
   return {
     origin: ORIGIN,
     deviceId: 'dev-1',
-    accountEmail: 'petugas@kantah.go.id',
+    accountEmail: 'petugas@landcat.example',
     accessToken: 't',
     accessExpiresAt: Date.now() + 600_000,
     refreshToken: 'r',
@@ -40,14 +40,14 @@ function snapshot(scripts: Array<{id: string; name: string; code: string; versio
   return {
     origin: ORIGIN,
     fetchedAt: Date.now() - 120_000,
-    publisher: 'Kantah Kota Bandung',
+    publisher: 'Admin LandCat',
     revision: '',
     minVersion: null,
     rejected: [],
     scripts: scripts.map((s) => ({
       description: '',
       urlPattern: '*://dokumen.atrbpn.go.id/*',
-      publisher: 'Kantah Kota Bandung',
+      publisher: 'Admin LandCat',
       updatedAt: '2026-12-01T08:00:00Z',
       sha256: sha(s.code),
       ...s
@@ -63,7 +63,7 @@ async function managed(p: Page, id: string, remoteId: string, name: string, code
     code,
     contentHash: sha(code),
     urlPattern: '*://dokumen.atrbpn.go.id/*',
-    source: {kind: 'remote', url: LIB_URL, remoteId, publisher: 'Kantah Kota Bandung', version, trust: 'paired'}
+    source: {kind: 'remote', url: LIB_URL, remoteId, publisher: 'Admin LandCat', version, trust: 'paired'}
   })
 }
 

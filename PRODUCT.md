@@ -8,9 +8,9 @@ web
 
 ## Users
 
-Primary: non-technical ATR/BPN land-office staff (clerks) who run automation scripts their Kantah published and assigned to them on LandCat web, synced to a paired extension, on the ATR/BPN web applications (Buku Tanah, Persil, Surat Ukur, Data Elektronik) while doing their daily record work. They work in a browser with the LandCat side panel docked beside the live government site.
+Primary: non-technical ATR/BPN land-office staff (clerks) who run automation scripts their admin published and assigned to them on LandCat web, synced to a paired extension, on the ATR/BPN web applications (Buku Tanah, Persil, Surat Ukur, Data Elektronik) while doing their daily record work. They work in a browser with the LandCat side panel docked beside the live government site.
 
-Script authors work on LandCat web (Kantah admins), not in the extension.
+Script authors work on LandCat web (admins), not in the extension.
 
 ## Product Purpose
 
@@ -44,7 +44,7 @@ Safety-first automation on live government records: every run is bound to one na
 
 ## Evidence on Hand
 
-- Original BPN console snippets: `example-script/` (reference for scripts Kantah admins author on LandCat web).
+- Original BPN console snippets: `example-script/` (reference for scripts admins author on LandCat web).
 - No user research, testimonials, usage numbers, or customer claims exist; do not fabricate any.
 
 ## Product Principles

@@ -41,7 +41,7 @@ export function describeLinkError(code: string | null | undefined): string {
     case 'CONSENT_REQUIRED':
       return 'Firefox belum mengizinkan extension mengirim data ke LandCat. Pilih Hubungkan dan izinkan, atau aktifkan di about:addons → LandCat → Izin.'
     case 'NOT_VERIFIED':
-      return 'Akun LandCat ini belum diverifikasi admin Kantah.'
+      return 'Akun LandCat ini belum diverifikasi admin.'
     case 'NETWORK':
     case 'TIMEOUT':
       return 'LandCat tidak bisa dihubungi. Periksa koneksi internet, lalu coba lagi.'
@@ -49,9 +49,9 @@ export function describeLinkError(code: string | null | undefined): string {
       return 'Isi sebagian skrip tidak cocok dengan sidik SHA-256-nya. Skrip itu tidak ditawarkan; skrip lain tetap bisa ditinjau.'
     case 'SIGNATURE_INVALID':
     case 'SIGNATURE_MISSING':
-      return 'Daftar skrip dari LandCat tidak lolos pemeriksaan tanda tangan, jadi tidak ada yang ditawarkan. Skrip yang sudah terpasang tetap bisa dijalankan. Laporkan ke admin Kantah.'
+      return 'Daftar skrip dari LandCat tidak lolos pemeriksaan tanda tangan, jadi tidak ada yang ditawarkan. Skrip yang sudah terpasang tetap bisa dijalankan. Laporkan ke admin.'
     case 'SIGNATURE_UNKNOWN_KEY':
-      return 'Daftar skrip ditandatangani dengan kunci yang tidak dikenal versi extension ini. Skrip yang sudah terpasang tetap bisa dijalankan. Perbarui extension, atau laporkan ke admin Kantah.'
+      return 'Daftar skrip ditandatangani dengan kunci yang tidak dikenal versi extension ini. Skrip yang sudah terpasang tetap bisa dijalankan. Perbarui extension, atau laporkan ke admin.'
     case 'EXTENSION_OUTDATED':
       return 'Versi extension ini sudah tidak didukung LandCat.'
     case 'INVALID_RESPONSE':
@@ -112,7 +112,7 @@ function NotConnected({intro, manual, setManual}: {intro?: React.ReactNode; manu
       </div>
       {intro ?? (
         <>
-          <p className="m-0 text-[13px] leading-relaxed text-fg">Hubungkan browser ini agar skrip yang ditugaskan Kantah kepada Anda muncul di tab Scripts.</p>
+          <p className="m-0 text-[13px] leading-relaxed text-fg">Hubungkan browser ini agar skrip yang ditugaskan admin kepada Anda muncul di tab Scripts.</p>
           <p className="m-0 text-[12.5px] leading-snug text-muted">
             Mulai dari halaman <span className="font-medium text-fg">Extension Saya</span> di LandCat. Jika halaman itu tidak bisa menjangkau extension, ketik kode yang
             tampil di sana.
@@ -459,7 +459,7 @@ function Connected({link, snapshot, diff, health}: {link: LinkState; snapshot: L
           }
         >
           {snapshot.scripts.length === 0
-            ? 'Belum ada skrip yang ditugaskan Kantah kepada Anda. Skrip muncul di tab Scripts setelah admin menugaskannya.'
+            ? 'Belum ada skrip yang ditugaskan admin kepada Anda. Skrip muncul di tab Scripts setelah admin menugaskannya.'
             : `${snapshot.scripts.length} skrip ditugaskan kepada Anda dan sudah terpasang.`}
         </Notice>
       )}

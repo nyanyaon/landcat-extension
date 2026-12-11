@@ -68,7 +68,7 @@ function requestUpdateCheck(): Promise<UpdateCheck> {
 
 const UPDATE_MESSAGE: Record<UpdateCheck, string> = {
   available: 'Versi baru ditemukan dan sedang diunduh. Browser memasangnya saat LandCat tidak dipakai atau setelah browser dibuka ulang.',
-  none: 'Toko extension belum punya versi yang lebih baru. Hubungi admin Kantah.',
+  none: 'Toko extension belum punya versi yang lebih baru. Hubungi admin.',
   unsupported: 'Perbarui LandCat dari halaman pengelola extension di browser ini (menu Extension), lalu buka lagi panel ini.'
 }
 

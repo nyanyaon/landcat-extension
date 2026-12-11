@@ -37,7 +37,7 @@ export default function ImportReview({candidates, origin}: {candidates: ImportCa
       <div role="note" className="flex items-start gap-2 rounded-md border border-warn-border bg-surface px-2.5 py-2 text-[12px] leading-relaxed">
         <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />
         <p className="m-0">
-          These scripts were released to your LandCat account by your Kantah, signed, and checked against their SHA-256. A script can still read anything on the
+          These scripts were released to your LandCat account by your admin, signed, and checked against their SHA-256. A script can still read anything on the
           pages it runs on and act with your login, including validating or changing land records, so read what it does before you install it.
         </p>
       </div>

@@ -22,7 +22,7 @@ const DEBOUNCE_OPTIONS = [
 /**
  * How this browser runs one script: on/off, tags, time limit, auto-run. The code, name
  * and URL pattern are not editable here or anywhere else: they come from the release
- * the Kantah published on LandCat web (ADR-0012).
+ * the admin published on LandCat web (ADR-0012).
  */
 export default function ScriptOptions({id}: {id: string}) {
   const {value: scripts, loaded} = useScripts()
@@ -95,7 +95,7 @@ function OptionsForm({script}: {script: Script}) {
     }
     const p = script.urlPattern.trim()
     if (!p || isBroadPattern(p)) {
-      setErrors({...errors, autoRun: !p ? 'This script has no URL pattern, so it cannot auto-run. Auto-run only works on pages the script names.' : 'This script’s URL pattern is too broad for auto-run. Ask your Kantah admin for a version with a specific host.'})
+      setErrors({...errors, autoRun: !p ? 'This script has no URL pattern, so it cannot auto-run. Auto-run only works on pages the script names.' : 'This script’s URL pattern is too broad for auto-run. Ask your admin for a version with a specific host.'})
       return
     }
     const ok = await confirm({
@@ -133,7 +133,7 @@ function OptionsForm({script}: {script: Script}) {
         <p className="m-0 text-[14px] font-semibold">{script.name}</p>
         <Facts items={[{label: 'Pages', value: <code className="break-all text-[12px] text-muted">{script.urlPattern || 'Any page you run it on'}</code>}]} />
         <p className="m-0 text-[12px] leading-snug text-muted">
-          The code, name and pages come from your Kantah on LandCat web and can’t be changed here. These options only affect how this browser runs it.
+          The code, name and pages come from your admin on LandCat web and can’t be changed here. These options only affect how this browser runs it.
         </p>
       </div>
 

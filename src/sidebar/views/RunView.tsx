@@ -102,7 +102,7 @@ export default function RunView({runId, title}: {runId: string; title: string}) 
         ) : (
           head && (
             <Notice tone={head.tone} title={head.title} role={head.tone === 'err' ? 'alert' : undefined}>
-              {head.tone === 'err' && (ADVICE[rec!.errorCode ?? ''] ?? 'Try again. If it keeps failing, copy the technical details below for your Kantah admin.')}
+              {head.tone === 'err' && (ADVICE[rec!.errorCode ?? ''] ?? 'Try again. If it keeps failing, copy the technical details below for your admin.')}
               {rec!.status === 'cancelled' &&
                 (changes && !rec!.dryRun
                   ? `Steps that finished before you cancelled stay done on ${rec!.targetHost || 'the page'}. Check the page before running again.`
