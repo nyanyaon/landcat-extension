@@ -5,7 +5,7 @@ import {installChromeMock} from './chrome-mock'
 
 const mock = installChromeMock()
 const {normalizePairingCode, splitPairingCode, createPkcePair, pkceChallenge, browserLabel, PAIRING_ALPHABET} = await import('../../src/lib/landcat/pairing')
-const {revisionKey, heldRevision, verifyLibrary, diffLibrary, offerToCandidate, libraryUrl, applyLibrary, selfRemoved} = await import('../../src/lib/landcat/sync')
+const {revisionKey, heldRevision, verifyLibrary, diffLibrary, offerToCandidate, libraryUrl, applyLibrary, removedFromLibrary} = await import('../../src/lib/landcat/sync')
 const storage = await import('../../src/lib/storage')
 const {summarizeRun, sanitizeQueued, runBatches, hostnameOnly, shouldShareRuns, RUN_BATCH_MAX} = await import('../../src/lib/landcat/runs')
 const {createTokenManager, DeviceRevokedError} = await import('../../src/lib/landcat/tokens')
@@ -316,38 +316,28 @@ describe('applyLibrary', () => {
   })
 })
 
-describe('selfRemoved', () => {
+describe('removedFromLibrary', () => {
   it('reads delivery from the library, defaulting to assigned', async () => {
     const snapshot = await verifyLibrary(lib([{id: 1, version: 1, code: 'a'}, {id: 2, version: 1, code: 'b', delivery: 'self'}]), ORIGIN, DEV)
     expect(snapshot.scripts.map((s) => s.delivery)).toEqual(['assigned', 'self'])
   })
 
-  it('deletes only scripts the user installed themselves that left the library', async () => {
-    const before = await verifyLibrary(
-      lib([
-        {id: 1, version: 1, code: 'assigned'},
-        {id: 2, version: 1, code: 'mine', delivery: 'self'},
-        {id: 3, version: 1, code: 'kept', delivery: 'self'}
-      ]),
-      ORIGIN,
-      DEV
-    )
+  it('deletes every script from this account that left the library, whatever its delivery', async () => {
     const installed = [
-      managed({remoteId: '1', version: '1', code: 'assigned'}),
-      managed({remoteId: '2', version: '1', code: 'mine'}),
-      managed({remoteId: '3', version: '1', code: 'kept'}),
+      managed({remoteId: '1', version: '1', code: 'kept'}),
+      managed({remoteId: '2', version: '1', code: 'was assigned'}),
+      managed({remoteId: '3', version: '1', code: 'was self'}),
       managed({remoteId: '4', version: '1', origin: 'https://other.example'})
     ]
-    const after = await verifyLibrary(lib([{id: 3, version: 1, code: 'kept', delivery: 'self'}]), ORIGIN, DEV)
-    expect(selfRemoved(before, after, installed).map((s) => s.source.kind === 'remote' && s.source.remoteId)).toEqual(['2'])
+    const next = await verifyLibrary(lib([{id: 1, version: 1, code: 'kept', delivery: 'self'}]), ORIGIN, DEV)
+    expect(removedFromLibrary(next, installed).map((s) => s.source.kind === 'remote' && s.source.remoteId)).toEqual(['2', '3'])
   })
 
-  it('keeps everything without a previous library from the same server', async () => {
-    const next = await verifyLibrary(lib([]), ORIGIN, DEV)
-    const installed = [managed({remoteId: '2', version: '1'})]
-    expect(selfRemoved(null, next, installed)).toEqual([])
-    const other = {...(await verifyLibrary(lib([{id: 2, version: 1, code: 'x', delivery: 'self'}]), ORIGIN, DEV)), origin: 'https://other.example'}
-    expect(selfRemoved(other, next, installed)).toEqual([])
+  it('never deletes a script whose download failed its hash check', async () => {
+    const installed = [managed({remoteId: '2', version: '1', code: 'old'})]
+    const next = await verifyLibrary(lib([{id: 2, version: 2, code: 'new', sha256: 'f'.repeat(64)}]), ORIGIN, DEV)
+    expect(next.rejected.map((r) => r.id)).toEqual(['2'])
+    expect(removedFromLibrary(next, installed)).toEqual([])
   })
 })
 

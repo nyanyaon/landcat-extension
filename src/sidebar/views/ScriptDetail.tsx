@@ -51,7 +51,7 @@ export default function ScriptDetail({id}: {id: string}) {
     const ok = await confirm({
       title: `Delete “${s.name}”?`,
       body: stillAssigned
-        ? 'Skrip ini masih ditugaskan ke akun LandCat Anda, jadi dipasang lagi pada sinkron berikutnya. Minta admin mencabut penugasannya agar tidak kembali. Riwayat run tetap disimpan.'
+        ? 'Skrip ini masih terpasang di akun LandCat Anda, jadi dipasang lagi pada sinkron berikutnya. Pilih Lepas di Script Tersedia pada LandCat web agar tidak kembali. Riwayat run tetap disimpan.'
         : 'This can’t be undone. Export it first if you may need it again. Its run history is kept.',
       confirmLabel: 'Delete',
       tone: 'danger'
@@ -94,7 +94,7 @@ export default function ScriptDetail({id}: {id: string}) {
       {landcatWithdrawn && (
         <Notice
           tone="info"
-          title="Tidak lagi ditugaskan"
+          title="Tidak lagi di pustaka"
           action={
             <Button size="sm" variant="danger" onClick={onDelete}>
               <Trash2 aria-hidden="true" />

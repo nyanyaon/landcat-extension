@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.7.1 — 2026-12-11
+
+- **You choose what is installed.** LandCat web no longer delivers every script the admin assigns: the admin decides who *may* install a script, and each user presses *Pasang* on *Script Tersedia* to add it (*Lepas* removes it). The library is exactly that choice.
+- **Leaving the library deletes.** Any script from the paired account that leaves the library is deleted on that sync (`removedFromLibrary`, replacing 3.7.0's `selfRemoved`), whatever its `delivery`. So scripts that 3.6.0/3.7.0 installed automatically are removed on the first sync after the server change; install again what you need. A script whose download failed its hash check is never deleted; legacy scripts and scripts from another server are never touched.
+- **Copy.** *Tidak lagi ditugaskan* → *Tidak lagi di pustaka* (shown only if a delete failed); empty states, account and settings texts point to *Pasang* on LandCat web.
+- **Tests:** `removedFromLibrary` (deletes assigned and self alike, keeps other-origin, never deletes a hash-rejected script).
+
 ## 3.7.0 — 2026-12-11
 
 - **Self-installed scripts follow LandCat web.** LandCat web now lets an admin open a script to self-install, and users install it themselves with *Pasang* (or remove it with *Lepas*) on *Script Tersedia*. The library marks each entry `delivery: 'assigned' | 'self'` (signed with the rest). When a `self` script leaves the library, sync deletes it from this browser (`selfRemoved` in `src/lib/landcat/sync.ts`); assigned scripts are still never deleted. The comparison is against the previous stored library from the same server, so nothing is deleted on a first sync, after re-pairing to another server, or for libraries stored by 3.6.0 (read as `assigned`).

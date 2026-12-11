@@ -52,9 +52,9 @@ export type LibraryScript = {
   publisher: string
   updatedAt: string
   /**
-   * How the account receives it (LandCat web 2026-12): `self` when the user installed it
-   * from LandCat web, `assigned` otherwise. A `self` script that leaves the library is
-   * deleted by sync; an `assigned` one never is. Missing (older servers) = `assigned`.
+   * How the account receives it. LandCat web sends `self` (the user installed it with
+   * Pasang); `assigned` came from servers before 2026-12. Kept for diagnostics: since
+   * 3.7.1 any script that leaves the library is deleted, whatever its delivery.
    */
   delivery: 'assigned' | 'self'
 }

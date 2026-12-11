@@ -64,7 +64,7 @@ export function linkHealth(link: LinkState | null, pairing: PublicPairing | null
       label: 'Belum terhubung',
       tone: 'neutral',
       action: {label: 'Hubungkan', intent: 'open'},
-      detail: 'Skrip yang ditugaskan admin belum diterima di browser ini.'
+      detail: 'Skrip yang Anda pasang di LandCat web belum diterima di browser ini.'
     }
   if (link.status === 'revoked')
     return {
@@ -98,7 +98,7 @@ export function linkHealth(link: LinkState | null, pairing: PublicPairing | null
       action: {label: 'Sinkronkan sekarang', intent: 'sync'},
       detail: 'Daftar skrip tersedia belum diambil dari LandCat.'
     }
-  return {kind: 'synced', label: 'Tersinkron', tone: 'ok', action: null, detail: 'Skrip terpasang sama dengan yang ditugaskan di LandCat.'}
+  return {kind: 'synced', label: 'Tersinkron', tone: 'ok', action: null, detail: 'Skrip terpasang sama dengan pustaka Anda di LandCat.'}
 }
 
 // ── Assigned-script lifecycle ──────────────────────────────────────────────
