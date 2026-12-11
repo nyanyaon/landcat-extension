@@ -15,7 +15,7 @@ test('link health is reachable by keyboard and named in words; the permit traps 
     code: CHANGE,
     contentHash: sha(CHANGE),
     urlPattern: '*://dokumen.atrbpn.go.id/*',
-    source: {kind: 'remote', url: ORIGIN + '/api/extension/v1/library', remoteId: '1', version: '1', publisher: 'Kantah', trust: 'paired'}
+    source: {kind: 'remote', url: ORIGIN + '/api/extension/v1/library', remoteId: '1', version: '1', publisher: 'Admin LandCat', trust: 'paired'}
   })
   await panel.evaluate(async (origin) => {
     const r = await chrome.storage.local.get('landcat_settings')

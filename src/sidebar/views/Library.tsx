@@ -190,8 +190,8 @@ export default function Library() {
             }
           >
             {link
-              ? 'Scripts your Kantah assigns to your LandCat account appear here for review. Reconnect this browser to receive them again.'
-              : 'Scripts come only from your Kantah, through your LandCat account. Connect this browser to receive the scripts assigned to you. Nothing runs until you press Run.'}
+              ? 'Scripts your admin assigns to your LandCat account appear here for review. Reconnect this browser to receive them again.'
+              : 'Scripts come only from your admin, through your LandCat account. Connect this browser to receive the scripts assigned to you. Nothing runs until you press Run.'}
           </EmptyState>
         )
       ) : (
@@ -411,7 +411,7 @@ const EMPTY: Record<ReturnType<typeof assignedEmptyReason>, {icon: typeof Inbox;
   'none-assigned': {
     icon: Inbox,
     title: 'Belum ada skrip yang ditugaskan',
-    body: 'Skrip yang ditugaskan Kantah ke akun LandCat Anda muncul di sini untuk ditinjau. Jika Anda menunggu skrip, minta admin Kantah menugaskannya di LandCat web.'
+    body: 'Skrip yang ditugaskan admin ke akun LandCat Anda muncul di sini untuk ditinjau. Jika Anda menunggu skrip, minta admin menugaskannya di LandCat web.'
   }
 }
 
