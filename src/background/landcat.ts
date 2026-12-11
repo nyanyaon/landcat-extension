@@ -5,14 +5,13 @@
 //              allows the device on the web → tokens in storage.local
 //   sync:      GET library → verify signature (pinned keys) → verify SHA-256 → snapshot
 //              → install new / apply changed scripts (no review step, 3.6.0)
-//              → delete scripts the user installed themselves that left (3.7.0)
+//              → delete scripts from the account that left the library (3.7.1)
 //              → GET me → heartbeat → flush run summaries
 //   triggers:  pairing, browser startup, a periodic alarm, `landcat.sync`
 //              from the page, "Sinkron sekarang"
 //
-// Sync installs and updates scripts; it deletes only ones the user installed
-// themselves from LandCat web, once they leave the library. An assigned script
-// is never deleted.
+// Sync makes the account's scripts match its library: the user's Pasang on
+// LandCat web installs, Lepas deletes. Legacy scripts are never touched.
 
 import {readBuildConfig} from '../lib/config'
 import {recordDiagnostic} from '../lib/diagnostics'
@@ -25,7 +24,6 @@ import {
   LINK_LIBRARY_KEY,
   LINK_RUN_QUEUE_KEY,
   publicPairing,
-  readLibrary,
   readLink,
   readPairing,
   writeLink,
@@ -36,7 +34,7 @@ import {
 } from '../lib/landcat/store'
 import {createTokenManager, DeviceRevokedError} from '../lib/landcat/tokens'
 import {LibrarySignatureError} from '../lib/landcat/signature'
-import {applyLibrary, heldRevision, selfRemoved, verifyLibrary} from '../lib/landcat/sync'
+import {applyLibrary, heldRevision, removedFromLibrary, verifyLibrary} from '../lib/landcat/sync'
 import {getSettings} from '../lib/settings'
 import {deleteScripts, getAllScripts, getScript} from '../lib/storage'
 import type {RunRecord} from '../lib/types'
@@ -296,9 +294,8 @@ export function syncNow(reason: SyncReason): Promise<void> {
       minVersion = snapshot.minVersion
       // Apply before publishing the snapshot, so the side panel never shows a
       // just-synced script as "not installed" while it is being written.
-      const previous = await readLibrary()
       const applied = await applyLibrary(snapshot, await getAllScripts())
-      const removed = selfRemoved(previous, snapshot, await getAllScripts())
+      const removed = removedFromLibrary(snapshot, await getAllScripts())
       if (removed.length > 0) await deleteScripts(removed.map((s) => s.id))
       await chrome.storage.local.set({[LINK_LIBRARY_KEY]: snapshot})
       void recordDiagnostic('landcat.apply', {installed: applied.installed, updated: applied.updated, removed: removed.length, failed: applied.failed.length})

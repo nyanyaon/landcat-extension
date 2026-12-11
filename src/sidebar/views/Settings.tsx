@@ -140,7 +140,7 @@ export default function Settings() {
         )}
       </Section>
 
-      <Section title="Akun LandCat" description="Satu-satunya sumber skrip: yang ditugaskan admin kepada Anda di LandCat web, terpasang otomatis saat sinkron.">
+      <Section title="Akun LandCat" description="Satu-satunya sumber skrip: yang Anda pasang di Script Tersedia pada LandCat web, terpasang di sini saat sinkron.">
         <LandcatAccountPanel />
       </Section>
 

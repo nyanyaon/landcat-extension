@@ -31,7 +31,7 @@ Safety-first automation on live government records: every run is bound to one na
 
 - Stack: Extension.js, React 18, TypeScript, Tailwind CSS v4, lucide-react. Chromium MV3 + Firefox MV2 (128+).
 - No built-in templates or sample scripts. Whether a script changes data is inferred from its code. Dry run turns `LandCat.mutate`, clicks, and submits into reports.
-- Scripts arrive only through the paired account's signed library and install automatically once verified (no review step since 3.6.0; the admin's assignment is the approval); JSON library export (no import); local run options; auto-run (off by default, specific pattern + confirmation). Scripts installed before 3.5.0 from elsewhere keep running, labelled legacy, and can't be edited.
+- Scripts arrive only through the paired account's signed library and install once verified: the library is exactly what the user chose with Pasang on LandCat web, among the scripts the admin lets them install (3.7.1); there is no review step in the extension; JSON library export (no import); local run options; auto-run (off by default, specific pattern + confirmation). Scripts installed before 3.5.0 from elsewhere keep running, labelled legacy, and can't be edited.
 - Entitlement providers: free (default), dev-credits (development only), remote.
 - Identity: the paired LandCat account (per-device pairing, ADR-0012). There is no separate extension sign-in.
 - UI language: English, with Indonesian domain terms kept as-is (Buku Tanah, Persil, Surat Ukur, Data Elektronik, Validasi, Mutakhirkan).

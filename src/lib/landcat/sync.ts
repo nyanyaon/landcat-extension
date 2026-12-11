@@ -1,14 +1,13 @@
 // Library sync: verify `GET library`, then make the installed scripts match it.
 //
-// There is no review step (3.6.0). Once the library passes the signature and
-// SHA-256 checks, `applyLibrary` installs every new assigned script and
-// replaces every installed one whose version or code changed. A new script
-// installs with auto-run off; an update keeps the script's local settings.
-// A script the admin assigned that left the library is "Tidak lagi ditugaskan"
-// and is never deleted by sync; one the user installed themselves from LandCat
-// web (`delivery: 'self'` in the previous library) is deleted when it leaves
-// (`selfRemoved`), since removing it on the web is how the user uninstalls it. An entry that cannot be installed stays "available" and
-// the sync is reported failed (`INSTALL_FAILED`).
+// The library is exactly the scripts the user installed with Pasang on LandCat
+// web (3.7.1). Once it passes the signature and SHA-256 checks, `applyLibrary`
+// installs every new entry and replaces every installed one whose version or
+// code changed: a new script installs with auto-run off; an update keeps the
+// script's local settings. A script from the paired account that left the
+// library (Lepas on the web, the admin dropped the user or withdrew it) is
+// deleted (`removedFromLibrary`). An entry that cannot be installed stays
+// "available" and the sync is reported failed (`INSTALL_FAILED`).
 
 import {sha256Hex} from '../hash'
 import {entryProblems, installCandidate, type ImportCandidate} from '../import-scripts'
@@ -196,13 +195,12 @@ export async function applyLibrary(snapshot: LibrarySnapshot, installed: Script[
 }
 
 /**
- * Installed scripts to delete after a verified sync: those that left the library and
- * that the previous library delivered as `self` (installed by the user from LandCat
- * web). Anything the admin assigned, anything from an earlier pairing's server, and
- * anything with no previous library to compare against, is kept.
+ * Installed scripts to delete after a verified sync: every script from this server's
+ * paired account that is no longer in its library. The library is what the user chose
+ * to install, so leaving it is the uninstall. Scripts whose hash did not verify count as
+ * present (never deleted for a bad download); legacy scripts and scripts from another
+ * server are never touched.
  */
-export function selfRemoved(previous: LibrarySnapshot | null, next: LibrarySnapshot, installed: Script[]): Script[] {
-  if (!previous || previous.origin !== next.origin) return []
-  const wasSelf = new Set(previous.scripts.filter((s) => s.delivery === 'self').map((s) => s.id))
-  return diffLibrary(next, installed).withdrawn.filter((s) => s.source.kind === 'remote' && wasSelf.has(s.source.remoteId!))
+export function removedFromLibrary(next: LibrarySnapshot, installed: Script[]): Script[] {
+  return diffLibrary(next, installed).withdrawn
 }

@@ -340,7 +340,7 @@ function ScriptRow({
           {!isFromLandcat(s.source) && <LegacyBadge />}
           {assignment === 'withdrawn' && (
             <Badge tone="neutral" icon={ArchiveX}>
-              Tidak lagi ditugaskan
+              Tidak lagi di pustaka
             </Badge>
           )}
         </div>
@@ -404,8 +404,8 @@ const EMPTY: Record<ReturnType<typeof assignedEmptyReason>, {icon: typeof Inbox;
   failed: {icon: TriangleAlert, title: 'Daftar skrip belum bisa diambil', body: 'Sinkron terakhir gagal, jadi belum ada skrip yang dipasang. Penjelasannya ada di Akun LandCat.'},
   'none-assigned': {
     icon: Inbox,
-    title: 'Belum ada skrip yang ditugaskan',
-    body: 'Skrip yang ditugaskan admin ke akun LandCat Anda terpasang di sini saat sinkron. Jika Anda menunggu skrip, minta admin menugaskannya di LandCat web.'
+    title: 'Belum ada skrip terpasang',
+    body: 'Pilih Pasang di Script Tersedia pada LandCat web; skripnya terpasang di sini saat sinkron. Jika skrip yang Anda perlukan tidak ada di sana, minta admin.'
   }
 }
 
