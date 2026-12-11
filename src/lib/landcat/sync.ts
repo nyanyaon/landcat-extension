@@ -4,8 +4,10 @@
 // SHA-256 checks, `applyLibrary` installs every new assigned script and
 // replaces every installed one whose version or code changed. A new script
 // installs with auto-run off; an update keeps the script's local settings.
-// A script that left the library is "Tidak lagi ditugaskan" and is never
-// deleted by sync. An entry that cannot be installed stays "available" and
+// A script the admin assigned that left the library is "Tidak lagi ditugaskan"
+// and is never deleted by sync; one the user installed themselves from LandCat
+// web (`delivery: 'self'` in the previous library) is deleted when it leaves
+// (`selfRemoved`), since removing it on the web is how the user uninstalls it. An entry that cannot be installed stays "available" and
 // the sync is reported failed (`INSTALL_FAILED`).
 
 import {sha256Hex} from '../hash'
@@ -87,7 +89,8 @@ export async function verifyLibrary(raw: unknown, origin: string, trust: Library
       version: str(r.version, 32) || '0',
       sha256: str(r.sha256, 64).toLowerCase(),
       publisher: str(r.publisher, 120) || publisher,
-      updatedAt: str(r.updatedAt, 64)
+      updatedAt: str(r.updatedAt, 64),
+      delivery: r.delivery === 'self' ? 'self' : 'assigned'
     }
     if ((await sha256Hex(code)) !== entry.sha256) {
       rejected.push({id, name: entry.name, code: 'HASH_MISMATCH'})
@@ -190,4 +193,16 @@ export async function applyLibrary(snapshot: LibrarySnapshot, installed: Script[
     }
   }
   return result
+}
+
+/**
+ * Installed scripts to delete after a verified sync: those that left the library and
+ * that the previous library delivered as `self` (installed by the user from LandCat
+ * web). Anything the admin assigned, anything from an earlier pairing's server, and
+ * anything with no previous library to compare against, is kept.
+ */
+export function selfRemoved(previous: LibrarySnapshot | null, next: LibrarySnapshot, installed: Script[]): Script[] {
+  if (!previous || previous.origin !== next.origin) return []
+  const wasSelf = new Set(previous.scripts.filter((s) => s.delivery === 'self').map((s) => s.id))
+  return diffLibrary(next, installed).withdrawn.filter((s) => s.source.kind === 'remote' && wasSelf.has(s.source.remoteId!))
 }
