@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Web ↔ extension UX: the LandCat link and the run journey are easier to read at 320–480 px.
+
+- **Link health everywhere.** New pure state model `src/lib/landcat/health.ts` (`linkHealth`, `splitLibrary`, `assignmentOf`, `assignedEmptyReason`) replaces ad-hoc checks. The header button became a status chip (*Hubungkan* / *Tersinkron* / *Perlu ditinjau* / *Sinkron gagal* / *Versi usang* / *Akses dicabut* …, icon + word). A single notice above the library carries the one next action for each non-healthy state (*Tinjau pembaruan*, *Coba sinkronkan lagi*, *Perbarui extension*, *Hubungkan ulang*) and says installed scripts keep running. *Perbarui extension* asks the browser's store via `runtime.requestUpdateCheck` and reports its answer; nothing is simulated.
+- **Pairing.** One-sentence why; copyable code with *Tersalin* feedback and approximate validity; a two-step strip (*Cocokkan kode* → *Izinkan di LandCat*); failures lead with the explanation and one recovery (*Coba lagi* or *Masukkan kode baru*, keeping a typed code for correction), raw codes behind *Detail teknis*; manual-code errors stay inline instead of a raw toast. After pairing, *Lihat skrip tersedia* or a clear "nothing assigned" message.
+- **Assigned library.** Scripts assigned but not installed are listed (*Belum dipasang · vN*, action *Tinjau*); installed ones show their version; *Dari akun LandCat* and *Lama · bukan dari LandCat* are separate sheets. An empty assigned library says whether it is not synced yet, offline, failed or simply empty. Script detail: update notice names both versions and promises nothing is replaced silently; *Tidak lagi ditugaskan* gets an explicit *Hapus dari browser ini* (with confirmation).
+- **Run.** Run view shows the consequence tag and *Running on / Ran on {host}*; cancel explains that finished steps stay done; a cancelled data-changing run says to check the page. The permit states the run is bound to the open tab. The *Acting on* band reads its full state to screen readers.
+- **Tests:** `tests/unit/landcat-health.test.ts` (state vocabulary, precedence, lifecycle, empty reasons); `tests/e2e/landcat-a11y.spec.ts` (keyboard order, accessible names, permit focus trap and return, 320 px fit); `tests/e2e/landcat-screens.spec.ts` (on-demand captures at 320/400/480, light and dark).
+
 ## 3.5.0 — 2026-12-09
 
 LandCat web retired its public script catalog (ADR-0012, amended): `/api/public/scripts` answers `410 Gone` and the catalog signature moved onto the paired library.

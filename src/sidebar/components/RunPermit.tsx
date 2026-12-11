@@ -94,8 +94,15 @@ function PermitDialog({req, onFinish}: {req: PermitRequest | null; onFinish: (c:
     >
       <ul className="m-0 list-none divide-y divide-border rounded-xl border border-border bg-bg px-3.5 py-0.5">
         <CheckLine ok={r.warnings.length === 0} warn={r.warnings.length > 0 && 'caution'}>
-          <p className="m-0 font-medium">Runs on {host}</p>
-          {path && path !== '/' && <p className="m-0 mt-0.5 truncate font-mono text-[11.5px] text-muted">{path}</p>}
+          <p className="m-0 font-medium break-words">
+            Runs on <span className="break-all">{host}</span>
+          </p>
+          <p className="m-0 mt-0.5 text-[12px] text-muted">The tab you have open now. If it navigates away before the run starts, nothing runs.</p>
+          {path && path !== '/' && (
+            <p className="m-0 mt-0.5 truncate font-mono text-[11.5px] text-muted" title={path}>
+              {path}
+            </p>
+          )}
           {r.warnings.map((w) => (
             <p key={w} className="m-0 mt-1 text-[12px] font-medium text-err">
               {w}

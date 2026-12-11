@@ -1,14 +1,15 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react'
-import {History as HistoryIcon, Link2, ListChecks, Settings as SettingsIcon, X} from 'lucide-react'
+import {History as HistoryIcon, ListChecks, Settings as SettingsIcon, X} from 'lucide-react'
 import iconUrl from '../images/icons/icon-64.png'
 import {dismissMigrationNotices, ensureMigrated, getMigrationNotices, type MigrationNotice} from '../lib/storage'
 import {IconButton} from '../ui/Button'
 import {ConfirmProvider} from '../ui/Dialog'
-import {useApplyTheme, useLink, usePairing, useSettings, useTargetTab} from '../ui/hooks'
+import {useApplyTheme, usePairing, useSettings, useTargetTab} from '../ui/hooks'
 import {ToastProvider} from '../ui/Toast'
+import {LinkStatusChip} from './components/LinkStatus'
 import {PermitProvider} from './components/RunPermit'
 import TargetBar from './components/TargetBar'
-import {NavContext, TargetContext, useNav, type Nav, type Route, type Tab} from './nav'
+import {NavContext, TargetContext, type Nav, type Route, type Tab} from './nav'
 import History from './views/History'
 import ImportReview from './views/ImportReview'
 import {LandcatAccountView} from './views/LandcatAccount'
@@ -86,7 +87,7 @@ function Shell() {
                 <span className="truncate text-[11.5px] text-muted">Land Administrator Catalyst</span>
               </div>
               <div className="ml-auto">
-                <AccountButton />
+                <LinkStatusChip />
               </div>
             </header>
 
@@ -147,22 +148,6 @@ function Shell() {
         </PermitProvider>
       </TargetContext.Provider>
     </NavContext.Provider>
-  )
-}
-
-function AccountButton() {
-  const nav = useNav()
-  const {value: link} = useLink()
-  const connected = link?.status === 'connected'
-  return (
-    <button
-      type="button"
-      onClick={() => nav.go({kind: 'landcat'})}
-      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-muted transition-colors hover:bg-surface-3/70 hover:text-fg"
-    >
-      <Link2 className="size-3.5" aria-hidden="true" />
-      {connected ? 'Akun LandCat' : 'Hubungkan'}
-    </button>
   )
 }
 
