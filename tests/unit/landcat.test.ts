@@ -9,7 +9,7 @@ const {revisionKey, heldRevision, verifyLibrary, diffLibrary, offerToCandidate, 
 const {summarizeRun, sanitizeQueued, runBatches, hostnameOnly, shouldShareRuns, RUN_BATCH_MAX} = await import('../../src/lib/landcat/runs')
 const {createTokenManager, DeviceRevokedError} = await import('../../src/lib/landcat/tokens')
 const {parseBridgeRequest, isAllowedBridgeOrigin, originOf, bridgeReply} = await import('../../src/lib/landcat/bridge')
-const {landcatOriginsFrom, readBuildConfig, LANDCAT_PRODUCTION_ORIGINS, LANDCAT_DEV_ORIGIN} = await import('../../src/lib/config')
+const {landcatOriginsFrom, readBuildConfig, LANDCAT_PRODUCTION_ORIGINS, LANDCAT_DEV_ORIGIN, LANDCAT_SIGNING_KEYS} = await import('../../src/lib/config')
 const {canonicalJson, checkLibrarySignature, parseSigningKeys, LibrarySignatureError} = await import('../../src/lib/landcat/signature')
 const {requestLandcatConsent, hasLandcatConsent, LANDCAT_DATA_COLLECTION} = await import('../../src/lib/landcat/consent')
 type Script = import('../../src/lib/types').Script
@@ -186,10 +186,20 @@ describe('library signature', () => {
     const {key} = await signingKey()
     const keys = JSON.stringify([{keyId: key.keyId, jwk: {...key.jwk, d: 'private-must-be-dropped'}}])
     expect(readBuildConfig({EXTENSION_PUBLIC_MODE: 'production'}).requireLibrarySignature).toBe(true)
-    expect(readBuildConfig({EXTENSION_PUBLIC_MODE: 'development'}).requireLibrarySignature).toBe(false)
+    // The production key is pinned in the build, so development builds require a signature too.
+    expect(readBuildConfig({EXTENSION_PUBLIC_MODE: 'development'}).requireLibrarySignature).toBe(true)
     const dev = readBuildConfig({EXTENSION_PUBLIC_MODE: 'development', EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS: keys})
     expect(dev.requireLibrarySignature).toBe(true)
     expect(dev.landcatSigningKeys[0].jwk).not.toHaveProperty('d')
+  })
+
+  it('pins only the public half of the production key', () => {
+    expect(LANDCAT_SIGNING_KEYS.map((k) => k.keyId)).toContain('landcat-2026-12')
+    for (const k of LANDCAT_SIGNING_KEYS) {
+      expect(Object.keys(k.jwk).sort()).toEqual(['crv', 'kty', 'x', 'y'])
+      expect(parseSigningKeys(JSON.stringify([k]))).toEqual([k])
+    }
+    expect(readBuildConfig({EXTENSION_PUBLIC_MODE: 'production'}).landcatSigningKeys).toEqual([...LANDCAT_SIGNING_KEYS])
   })
 
   it('parses only well-formed public P-256 keys', () => {

@@ -40,12 +40,16 @@ export const LANDCAT_PRODUCTION_ORIGINS = ['https://landcat.veeutech.app'] as co
 /**
  * Public half of the production library signing key(s) (`LANDCAT_CATALOG_SIGNING_KEY_ID`
  * / `LANDCAT_CATALOG_SIGNING_JWK` on the server; LandCat web → Scripts → Extension, *Pengiriman script*,
- * shows the public JWK). PLACEHOLDER — empty until the production key is pinned.
- * Production builds refuse an unsigned library, so a store build with no key here
- * (and no `EXTENSION_PUBLIC_LANDCAT_SIGNING_KEYS`) cannot sync. Keep the old key
- * listed next to the new one while rotating.
+ * shows the public JWK). Only `kty`, `crv`, `x`, `y`: never the private `d`.
+ * Production builds refuse an unsigned library or one signed with a key not
+ * listed here. Keep the old key listed next to the new one while rotating.
  */
-export const LANDCAT_SIGNING_KEYS: readonly SigningKey[] = []
+export const LANDCAT_SIGNING_KEYS: readonly SigningKey[] = [
+  {
+    keyId: 'landcat-2026-12',
+    jwk: {kty: 'EC', crv: 'P-256', x: 'OtOtOuMOPmY7gWydCS--0qgs2ADDcLMQy-B4dXf3g8k', y: 'ifXAWhqiitGb8oNI_-FG8yGkcI-TqvFyAcnc1DKXDeY'}
+  }
+]
 /** Dev server of the LandCat web app (`vite dev`). Refused in production builds. */
 export const LANDCAT_DEV_ORIGIN = 'http://localhost:3000'
 
