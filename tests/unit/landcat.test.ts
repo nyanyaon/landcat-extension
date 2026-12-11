@@ -5,7 +5,7 @@ import {installChromeMock} from './chrome-mock'
 
 const mock = installChromeMock()
 const {normalizePairingCode, splitPairingCode, createPkcePair, pkceChallenge, browserLabel, PAIRING_ALPHABET} = await import('../../src/lib/landcat/pairing')
-const {revisionKey, heldRevision, verifyLibrary, diffLibrary, offerToCandidate, libraryUrl, applyLibrary} = await import('../../src/lib/landcat/sync')
+const {revisionKey, heldRevision, verifyLibrary, diffLibrary, offerToCandidate, libraryUrl, applyLibrary, selfRemoved} = await import('../../src/lib/landcat/sync')
 const storage = await import('../../src/lib/storage')
 const {summarizeRun, sanitizeQueued, runBatches, hostnameOnly, shouldShareRuns, RUN_BATCH_MAX} = await import('../../src/lib/landcat/runs')
 const {createTokenManager, DeviceRevokedError} = await import('../../src/lib/landcat/tokens')
@@ -55,7 +55,7 @@ async function signingKey(keyId = 'lc-2026') {
   return {key: {keyId, jwk: {kty: 'EC', crv: 'P-256', x: pub.x!, y: pub.y!}}, sign}
 }
 
-function lib(scripts: Array<{id: number; version: number; code: string; sha256?: string}>) {
+function lib(scripts: Array<{id: number; version: number; code: string; sha256?: string; delivery?: 'assigned' | 'self'}>) {
   return {
     publisher: 'Admin LandCat',
     revision: scripts.map((s) => `${s.id}.${s.version}`).sort().join(','),
@@ -69,7 +69,8 @@ function lib(scripts: Array<{id: number; version: number; code: string; sha256?:
       version: String(s.version),
       sha256: s.sha256 ?? sha(s.code),
       publisher: 'Admin LandCat',
-      updatedAt: '2026-12-01T00:00:00.000Z'
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      ...(s.delivery ? {delivery: s.delivery} : {})
     }))
   }
 }
@@ -312,6 +313,41 @@ describe('applyLibrary', () => {
     expect(r.installed).toBe(1)
     expect(r.failed.map((f) => f.id)).toEqual(['1'])
     expect((await storage.getAllScripts()).map((s) => s.code)).toEqual(['two'])
+  })
+})
+
+describe('selfRemoved', () => {
+  it('reads delivery from the library, defaulting to assigned', async () => {
+    const snapshot = await verifyLibrary(lib([{id: 1, version: 1, code: 'a'}, {id: 2, version: 1, code: 'b', delivery: 'self'}]), ORIGIN, DEV)
+    expect(snapshot.scripts.map((s) => s.delivery)).toEqual(['assigned', 'self'])
+  })
+
+  it('deletes only scripts the user installed themselves that left the library', async () => {
+    const before = await verifyLibrary(
+      lib([
+        {id: 1, version: 1, code: 'assigned'},
+        {id: 2, version: 1, code: 'mine', delivery: 'self'},
+        {id: 3, version: 1, code: 'kept', delivery: 'self'}
+      ]),
+      ORIGIN,
+      DEV
+    )
+    const installed = [
+      managed({remoteId: '1', version: '1', code: 'assigned'}),
+      managed({remoteId: '2', version: '1', code: 'mine'}),
+      managed({remoteId: '3', version: '1', code: 'kept'}),
+      managed({remoteId: '4', version: '1', origin: 'https://other.example'})
+    ]
+    const after = await verifyLibrary(lib([{id: 3, version: 1, code: 'kept', delivery: 'self'}]), ORIGIN, DEV)
+    expect(selfRemoved(before, after, installed).map((s) => s.source.kind === 'remote' && s.source.remoteId)).toEqual(['2'])
+  })
+
+  it('keeps everything without a previous library from the same server', async () => {
+    const next = await verifyLibrary(lib([]), ORIGIN, DEV)
+    const installed = [managed({remoteId: '2', version: '1'})]
+    expect(selfRemoved(null, next, installed)).toEqual([])
+    const other = {...(await verifyLibrary(lib([{id: 2, version: 1, code: 'x', delivery: 'self'}]), ORIGIN, DEV)), origin: 'https://other.example'}
+    expect(selfRemoved(other, next, installed)).toEqual([])
   })
 })
 

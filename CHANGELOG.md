@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.7.0 — 2026-12-11
+
+- **Self-installed scripts follow LandCat web.** LandCat web now lets an admin open a script to self-install, and users install it themselves with *Pasang* (or remove it with *Lepas*) on *Script Tersedia*. The library marks each entry `delivery: 'assigned' | 'self'` (signed with the rest). When a `self` script leaves the library, sync deletes it from this browser (`selfRemoved` in `src/lib/landcat/sync.ts`); assigned scripts are still never deleted. The comparison is against the previous stored library from the same server, so nothing is deleted on a first sync, after re-pairing to another server, or for libraries stored by 3.6.0 (read as `assigned`).
+- **Tests:** `delivery` parsing and default; `selfRemoved` deletes only self scripts that left, keeps assigned, foreign-origin and no-previous-library cases.
+
 ## 3.6.0 — 2026-12-11
 
 - **No review step.** Assigned scripts install and update automatically. After a sync whose library signature (pinned keys) and per-script SHA-256 both verify, the background worker installs every new assigned script (auto-run off) and replaces every installed one whose version or code changed, keeping its local settings, auto-run included (`applyLibrary` in `src/lib/landcat/sync.ts`). The snapshot is published only after applying, so the panel never shows a just-synced script as not installed. Withdrawn scripts are still never deleted.

@@ -51,6 +51,12 @@ export type LibraryScript = {
   sha256: string
   publisher: string
   updatedAt: string
+  /**
+   * How the account receives it (LandCat web 2026-12): `self` when the user installed it
+   * from LandCat web, `assigned` otherwise. A `self` script that leaves the library is
+   * deleted by sync; an `assigned` one never is. Missing (older servers) = `assigned`.
+   */
+  delivery: 'assigned' | 'self'
 }
 
 export type LibrarySnapshot = {
@@ -141,7 +147,13 @@ export async function writeLink(link: LinkState | null): Promise<void> {
 export async function readLibrary(): Promise<LibrarySnapshot | null> {
   const r = await chrome.storage.local.get(LINK_LIBRARY_KEY)
   const v = r[LINK_LIBRARY_KEY] as LibrarySnapshot | undefined
-  return v && typeof v === 'object' && Array.isArray(v.scripts) ? {...v, rejected: Array.isArray(v.rejected) ? v.rejected : []} : null
+  if (!v || typeof v !== 'object' || !Array.isArray(v.scripts)) return null
+  return {
+    ...v,
+    // Snapshots stored by 3.6.0 carry no `delivery`: they were all assigned.
+    scripts: v.scripts.map((s) => ({...s, delivery: s.delivery === 'self' ? 'self' : 'assigned'})),
+    rejected: Array.isArray(v.rejected) ? v.rejected : []
+  }
 }
 
 // ── Session area (pairing in progress) ─────────────────────────────────────

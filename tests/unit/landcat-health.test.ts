@@ -66,7 +66,7 @@ function snap(entries: Array<{id: string; version: string; code?: string}>): Lib
     rejected: [],
     scripts: entries.map((e) => {
       const code = e.code ?? `return ${e.id}`
-      return {id: e.id, name: `Entry ${e.id}`, description: '', urlPattern: '', code, version: e.version, sha256: sha(code), publisher: 'Admin LandCat', updatedAt: ''}
+      return {id: e.id, name: `Entry ${e.id}`, description: '', urlPattern: '', code, version: e.version, sha256: sha(code), publisher: 'Admin LandCat', updatedAt: '', delivery: 'assigned'}
     })
   }
 }
